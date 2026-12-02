@@ -1,0 +1,142 @@
+// Supabase Postgres. URLs: prisma.config.ts (migrations, DIRECT_URL) and src/db.ts (runtime, DATABASE_URL).
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  BROKER
+  ADMIN
+}
+
+enum Category {
+  SALE
+  RENT
+  COMMERCIAL
+  PLOT
+  PG
+}
+
+enum PropertyType {
+  APARTMENT
+  INDEPENDENT_HOUSE
+  VILLA
+  BUILDER_FLOOR
+  OFFICE
+  SHOP
+  WAREHOUSE
+  PLOT
+  PG
+}
+
+enum ListingStatus {
+  PENDING // awaiting admin review
+  ACTIVE
+  INACTIVE // hidden by owner
+  REJECTED // rejected / spam, see rejectionReason
+}
+
+enum Furnishing {
+  UNFURNISHED
+  SEMI_FURNISHED
+  FURNISHED
+}
+
+enum Possession {
+  READY_TO_MOVE
+  UNDER_CONSTRUCTION
+}
+
+// Guests never get a row. id = Supabase auth.users.id
+model Profile {
+  id        String     @id @db.Uuid
+  email     String     @unique
+  name      String
+  phone     String // private: never selected for public pages, only emailed via Inquiry "share details"
+  role      Role       @default(BROKER)
+  // public broker profile
+  agency          String?
+  city            String?
+  avatarPath      String? // Supabase storage object path
+  experienceYears Int     @default(0)
+  dealsClosed     Int     @default(0)
+  isBlocked Boolean    @default(false)
+  createdAt DateTime   @default(now())
+  listings  Property[]
+  inquiries Inquiry[]
+}
+
+model Property {
+  id              String          @id @default(cuid())
+  ownerId         String          @db.Uuid
+  owner           Profile         @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  title           String
+  description     String
+  category        Category
+  propertyType    PropertyType
+  status          ListingStatus   @default(PENDING)
+  rejectionReason String?
+  price           BigInt // INR; rent = per month
+  areaSqft        Int
+  bhk             Int? // null for plots / commercial
+  bathrooms       Int?
+  furnishing      Furnishing?
+  floor           Int?
+  totalFloors     Int?
+  possession      Possession      @default(READY_TO_MOVE)
+  possessionDate  DateTime?
+  city            String
+  state           String
+  locality        String
+  address         String
+  latitude        Float
+  longitude       Float
+  amenities       String[] // filtered with hasEvery (GIN)
+  viewCount       Int             @default(0)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  images          PropertyImage[]
+  inquiries       Inquiry[]
+
+  // STORED generated column (migration 0001); dbgenerated() mirrors the expression so Prisma sees no drift
+  searchVector    Unsupported("tsvector")? @default(dbgenerated("to_tsvector('simple'::regconfig, ((((((COALESCE(title, ''::text) || ' '::text) || locality) || ' '::text) || city) || ' '::text) || state))"))
+
+  @@index([status, city, category])
+  @@index([ownerId])
+  @@index([latitude, longitude])
+  @@index([searchVector], type: Gin)
+  @@index([amenities], type: Gin)
+}
+
+model PropertyImage {
+  id         String   @id @default(cuid())
+  propertyId String
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  path       String // Supabase storage object path
+  position   Int      @default(0) // 0 = cover
+
+  @@index([propertyId, position])
+}
+
+// Guest enquiry from a listing or broker profile (no login). Drives the broker's notification bell.
+model Inquiry {
+  id         String    @id @default(cuid())
+  brokerId   String    @db.Uuid
+  broker     Profile   @relation(fields: [brokerId], references: [id], onDelete: Cascade)
+  propertyId String? // null = enquiry from the broker profile page
+  property   Property? @relation(fields: [propertyId], references: [id], onDelete: SetNull)
+  name       String
+  phone      String
+  email      String
+  message    String?
+  isRead     Boolean   @default(false)
+  sharedAt   DateTime? // broker emailed their contact card to the guest
+  createdAt  DateTime  @default(now())
+
+  @@index([brokerId, isRead, createdAt]) // bell: unread count + latest
+  @@index([propertyId, createdAt])
+}

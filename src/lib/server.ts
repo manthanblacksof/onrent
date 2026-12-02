@@ -1,0 +1,81 @@
+import "server-only"
+import { cache } from "react"
+import { cacheLife, cacheTag } from "next/cache"
+import { cookies } from "next/headers"
+import { notFound, redirect } from "next/navigation"
+import { ACCESS, api, ApiError } from "@/lib/api"
+import type { Broker, City, Me, Property } from "@/lib/catalog"
+
+// ---- Session (httpOnly cookies, kept fresh by src/proxy.ts) ----
+export const getToken = async () => (await cookies()).get(ACCESS)?.value
+
+/** Current user or null. Deduped per request. Reads cookies, so call it inside a <Suspense> boundary. */
+export const getMe = cache(async (): Promise<Me | null> => {
+  const token = await getToken()
+  if (!token) return null
+  try {
+    return await api<Me>("/auth/me", { token })
+  } catch (e) {
+    if (e instanceof ApiError && (e.status === 401 || e.status === 403)) return null
+    throw e
+  }
+})
+
+/** Authenticated API call for broker pages; a dead session goes back to login. */
+export async function authed<T>(path: string, init?: Parameters<typeof api>[1]) {
+  const token = await getToken()
+  if (!token) redirect("/broker/logout")
+  try {
+    return await api<T>(path, { ...init, token })
+  } catch (e) {
+    if (e instanceof ApiError && (e.status === 401 || e.status === 403)) redirect("/broker/logout")
+    throw e
+  }
+}
+
+// ---- Public data: cached on this server, invalidated by updateTag("properties") in actions.ts ----
+// ponytail: admin approvals happen on the API, so they show up when the cache revalidates (cacheLife "minutes")
+const orNull = <T,>(p: Promise<T>) => p.catch((e) => (e instanceof ApiError && e.status === 404 ? null : Promise.reject(e)))
+
+export async function getHome() {
+  "use cache"
+  cacheLife("minutes")
+  cacheTag("properties")
+  return api<{ recommended: Property[]; fresh: Property[]; topBuys: Property[]; cities: City[]; brokers: Broker[] }>("/home")
+}
+
+export async function searchProperties(query: string) {
+  "use cache"
+  cacheLife("minutes")
+  cacheTag("properties")
+  return api<{ items: Property[]; total: number; page: number; pages: number }>(`/properties?${query}`)
+}
+
+export async function getCities() {
+  "use cache"
+  cacheLife("minutes")
+  cacheTag("properties")
+  return api<City[]>("/cities")
+}
+
+export async function getProperty(id: string) {
+  "use cache"
+  cacheLife("minutes")
+  cacheTag("properties")
+  return orNull(api<Property>(`/properties/${encodeURIComponent(id)}`))
+}
+
+export async function getBroker(id: string) {
+  "use cache"
+  cacheLife("minutes")
+  cacheTag("properties")
+  return orNull(api<Omit<Broker, "listings"> & { listings: Property[] }>(`/brokers/${encodeURIComponent(id)}`))
+}
+
+/** Admin pages: signed-out users go to login, non-admins get a 404 (the API enforces the role too). */
+export async function requireAdmin() {
+  const me = await getMe()
+  if (!me) redirect("/broker/logout")
+  if (me.role !== "ADMIN") notFound()
+  return me
+}
