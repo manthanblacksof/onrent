@@ -2,33 +2,65 @@ import { Router } from "express"
 import { prisma } from "../db.ts"
 import type { Prisma } from "../generated/prisma/client.ts"
 import { auth, HttpError, requireRole } from "../middleware.ts"
-import { AdminListings, AdminUsers, Block, Id, Review } from "../schemas.ts"
+import { AdminListings, AdminUsers, Block, Id, Page } from "../schemas.ts"
 import { page, property, propertyInclude, skipTake } from "../serialize.ts"
+import { replaceListing } from "./broker.ts"
 
 export const adminRoutes = Router()
 adminRoutes.use(auth, requireRole("ADMIN"))
 
-// Review queue (defaults to PENDING, oldest first so nothing waits forever)
-adminRoutes.get("/listings", async (req, res) => {
-  const q = AdminListings.parse(req.query)
-  const where = { status: q.status }
-  const [total, rows] = await prisma.$transaction([
-    prisma.property.count({ where }),
-    prisma.property.findMany({
-      where,
-      include: { ...propertyInclude, owner: { select: { id: true, name: true, agency: true, city: true, avatarPath: true, email: true, phone: true } } },
-      orderBy: { updatedAt: "asc" },
+// Dashboard totals: every listing (any status) and its split by category.
+adminRoutes.get("/stats", async (_req, res) => {
+  const [byCategory, brokers, inquiries] = await Promise.all([
+    prisma.property.groupBy({ by: ["category"], _count: { _all: true } }),
+    prisma.profile.count({ where: { role: "BROKER" } }),
+    prisma.inquiry.count(),
+  ])
+  const counts = Object.fromEntries(byCategory.map((c) => [c.category, c._count._all]))
+  res.json({ listings: byCategory.reduce((n, c) => n + c._count._all, 0), byCategory: counts, brokers, inquiries })
+})
+
+// Every customer enquiry, newest first, with the broker it went to.
+adminRoutes.get("/inquiries", async (req, res) => {
+  const q = Page.parse(req.query)
+  const [total, items] = await prisma.$transaction([
+    prisma.inquiry.count(),
+    prisma.inquiry.findMany({
+      orderBy: { createdAt: "desc" },
+      include: { property: { select: { id: true, title: true } }, broker: { select: { id: true, name: true } } },
       ...skipTake(q),
     }),
+  ])
+  res.json({ items, ...page(total, q) })
+})
+
+// Every listing, any status, newest first; ?q matches title, locality or city.
+adminRoutes.get("/listings", async (req, res) => {
+  const q = AdminListings.parse(req.query)
+  const where: Prisma.PropertyWhereInput = q.q
+    ? { OR: ["title", "locality", "city"].map((f) => ({ [f]: { contains: q.q, mode: "insensitive" } })) }
+    : {}
+  const [total, rows] = await prisma.$transaction([
+    prisma.property.count({ where }),
+    prisma.property.findMany({ where, include: propertyInclude, orderBy: { createdAt: "desc" }, ...skipTake(q) }),
   ])
   res.json({ items: rows.map(property), ...page(total, q) })
 })
 
-adminRoutes.patch("/listings/:id", async (req, res) => {
-  const { id } = Id.parse(req.params)
-  const { status, reason } = Review.parse(req.body)
-  const p = await prisma.property.update({ where: { id }, data: { status, rejectionReason: status === "REJECTED" ? reason : null }, select: { id: true, status: true, rejectionReason: true } })
-  res.json(p)
+const anyListing = async (id: string) => {
+  const p = await prisma.property.findUnique({ where: { id }, include: propertyInclude })
+  if (!p) throw new HttpError(404, "Listing not found")
+  return p
+}
+
+adminRoutes.get("/listings/:id", async (req, res) => {
+  res.json(property(await anyListing(Id.parse(req.params).id)))
+})
+
+// Admin edits keep the owner; photos may be the owner's or ones the admin just uploaded.
+adminRoutes.put("/listings/:id", async (req, res) => {
+  const old = await anyListing(Id.parse(req.params).id)
+  res.json(await replaceListing(old, req.body, old.ownerId, req.user!.id))
 })
 
 adminRoutes.get("/users", async (req, res) => {

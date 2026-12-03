@@ -1,12 +1,20 @@
-import { Router } from "express"
+import { type RequestHandler, Router } from "express"
 import type { z } from "zod"
 import { prisma } from "../db.ts"
 import type { Prisma } from "../generated/prisma/client.ts"
-import { HttpError, inquiryLimiter, viewLimiter } from "../middleware.ts"
-import { Id, InquiryInput, Search, tsQuery } from "../schemas.ts"
+import { sendEmail } from "../email.ts"
+import { HttpError, inquiryLimiter, reviewLimiter, viewLimiter } from "../middleware.ts"
+import { Id, InquiryInput, ReviewInput, Search, tsQuery } from "../schemas.ts"
 import { broker, page, property, propertyInclude, skipTake } from "../serialize.ts"
 
 export const publicRoutes = Router()
+
+// Public reads may be cached briefly by browsers (home "near you", favorites). Per route on purpose: this router is
+// mounted at /api ahead of /api/broker and /api/admin, so a router-wide header would leak onto private responses.
+const cacheable: RequestHandler = (_req, res, next) => {
+  res.set("Cache-Control", "public, max-age=30, stale-while-revalidate=120")
+  next()
+}
 
 const live = { status: "ACTIVE", owner: { isBlocked: false } } satisfies Prisma.PropertyWhereInput
 
@@ -50,7 +58,6 @@ const brokerSelect = {
   city: true,
   avatarPath: true,
   experienceYears: true,
-  dealsClosed: true,
   createdAt: true,
   _count: { select: { listings: { where: { status: "ACTIVE" } } } },
 } satisfies Prisma.ProfileSelect
@@ -58,8 +65,17 @@ const brokerSelect = {
 const publicBroker = ({ _count, ...b }: Prisma.ProfileGetPayload<{ select: typeof brokerSelect }>) => broker({ ...b, listings: _count.listings })
 const liveBroker = { role: "BROKER", isBlocked: false } satisfies Prisma.ProfileWhereInput
 
+// Average star rating + review count per broker, merged onto public broker cards.
+async function withRatings<T extends { id: string }>(brokers: T[]) {
+  const r = await prisma.brokerReview.groupBy({ by: ["brokerId"], where: { brokerId: { in: brokers.map((b) => b.id) } }, _avg: { rating: true }, _count: { _all: true } })
+  const by = new Map(r.map((x) => [x.brokerId, x]))
+  return brokers.map((b) => ({ ...b, rating: by.get(b.id)?._avg.rating ?? null, reviewCount: by.get(b.id)?._count._all ?? 0 }))
+}
+
 const topBrokers = (take: number) =>
-  prisma.profile.findMany({ where: liveBroker, select: brokerSelect, orderBy: [{ dealsClosed: "desc" }, { createdAt: "asc" }], take }).then((r) => r.map(publicBroker))
+  prisma.profile
+    .findMany({ where: liveBroker, select: brokerSelect, orderBy: [{ listings: { _count: "desc" } }, { createdAt: "asc" }], take })
+    .then((r) => withRatings(r.map(publicBroker)))
 
 const cities = () =>
   prisma.property
@@ -67,7 +83,7 @@ const cities = () =>
     .then((r) => r.map((c) => ({ name: c.city, state: c.state, count: c._count._all })))
 
 // Home page in one round trip
-publicRoutes.get("/home", async (_req, res) => {
+publicRoutes.get("/home", cacheable, async (_req, res) => {
   const newest = { createdAt: "desc" } as const
   const [recommended, fresh, topBuys, cityList, brokers] = await Promise.all([
     prisma.property.findMany({ where: { ...live, category: { notIn: ["RENT", "PG"] } }, include: propertyInclude, orderBy: newest, take: 12 }),
@@ -79,11 +95,11 @@ publicRoutes.get("/home", async (_req, res) => {
   res.json({ recommended: recommended.map(property), fresh: fresh.map(property), topBuys: topBuys.map(property), cities: cityList, brokers })
 })
 
-publicRoutes.get("/properties", async (req, res) => {
+publicRoutes.get("/properties", cacheable, async (req, res) => {
   res.json(await search(Search.parse(req.query)))
 })
 
-publicRoutes.get("/properties/:id", async (req, res) => {
+publicRoutes.get("/properties/:id", cacheable, async (req, res) => {
   const { id } = Id.parse(req.params)
   const p = await prisma.property.findFirst({ where: { id, ...live }, include: propertyInclude })
   if (!p) throw new HttpError(404, "Listing not found")
@@ -98,20 +114,33 @@ publicRoutes.post("/properties/:id/view", viewLimiter, async (req, res) => {
   res.status(204).end()
 })
 
-publicRoutes.get("/cities", async (_req, res) => {
+publicRoutes.get("/cities", cacheable, async (_req, res) => {
   res.json(await cities())
 })
 
-publicRoutes.get("/brokers", async (_req, res) => {
+publicRoutes.get("/brokers", cacheable, async (_req, res) => {
   res.json(await topBrokers(24))
 })
 
-publicRoutes.get("/brokers/:id", async (req, res) => {
+publicRoutes.get("/brokers/:id", cacheable, async (req, res) => {
   const { id } = Id.parse(req.params)
   const b = await prisma.profile.findFirst({ where: { id, ...liveBroker }, select: brokerSelect })
   if (!b) throw new HttpError(404, "Broker not found")
-  const listings = await search(Search.parse({ owner: id, pageSize: 50 }))
-  res.json({ ...publicBroker(b), listings: listings.items })
+  const [[pb], listings, byCategory, reviews] = await Promise.all([
+    withRatings([publicBroker(b)]),
+    search(Search.parse({ owner: id, pageSize: 50 })),
+    prisma.property.groupBy({ by: ["category"], where: { ...live, ownerId: id }, _count: { _all: true } }),
+    prisma.brokerReview.findMany({ where: { brokerId: id }, orderBy: { createdAt: "desc" }, take: 20, select: { id: true, name: true, rating: true, comment: true, createdAt: true } }),
+  ])
+  res.json({ ...pb, byCategory: Object.fromEntries(byCategory.map((c) => [c.category, c._count._all])), listings: listings.items, reviews })
+})
+
+// Guest star review, no login. ponytail: one rate limit, no dedupe per visitor; add verified-enquiry reviews if spam shows up
+publicRoutes.post("/brokers/:id/reviews", reviewLimiter, async (req, res) => {
+  const { id } = Id.parse(req.params)
+  const data = ReviewInput.parse(req.body)
+  if (!(await prisma.profile.findFirst({ where: { id, ...liveBroker }, select: { id: true } }))) throw new HttpError(404, "Broker not found")
+  res.status(201).json(await prisma.brokerReview.create({ data: { ...data, brokerId: id }, select: { id: true } }))
 })
 
 // Guest enquiry, no login. The broker comes from the listing, never from the client, when a propertyId is given.
@@ -125,6 +154,46 @@ publicRoutes.post("/inquiries", inquiryLimiter, async (req, res) => {
   } else if (!(await prisma.profile.findFirst({ where: { id: brokerId, ...liveBroker }, select: { id: true } }))) {
     throw new HttpError(404, "Broker not found")
   }
-  const i = await prisma.inquiry.create({ data: { ...guest, brokerId: to!, propertyId: propertyId ?? null }, select: { id: true } })
-  res.status(201).json(i)
+  const i = await prisma.inquiry.create({
+    data: { ...guest, brokerId: to!, propertyId: propertyId ?? null },
+    select: { id: true, broker: { select: { name: true, email: true } }, property: { select: { title: true } } },
+  })
+  res.status(201).json({ id: i.id })
+  void notifyEnquiry({ ...guest, broker: i.broker, title: i.property?.title })
 })
+
+// Emails after the response: the enquiry is saved either way, so a mail failure is logged, never shown to the guest.
+// The broker's email stays private: the guest's copy names the broker only; the broker's copy replies to the guest.
+async function notifyEnquiry(e: { name: string; phone: string; email: string; message?: string; broker: { name: string; email: string }; title?: string }) {
+  const about = e.title ? `"${e.title}"` : "your profile"
+  const mails = [
+    sendEmail(
+      e.broker.email,
+      `New enquiry from ${e.name} about ${about}`,
+      [
+        `Hi ${e.broker.name.split(" ")[0]},`,
+        "",
+        `${e.name} enquired about ${about} on OnRent.`,
+        "",
+        `Phone: ${e.phone}`,
+        `Email: ${e.email}`,
+        ...(e.message ? ["", "Message:", e.message] : []),
+        "",
+        "Reply to this email to answer them, or open your OnRent dashboard.",
+      ].join("\n"),
+      e.email
+    ),
+    sendEmail(
+      e.email,
+      `Your enquiry was sent to ${e.broker.name}`,
+      [
+        `Hi ${e.name.split(" ")[0]},`,
+        "",
+        `Your enquiry about ${about} reached ${e.broker.name}. They'll call you on ${e.phone} or email you their contact details shortly.`,
+        "",
+        "— OnRent",
+      ].join("\n")
+    ),
+  ]
+  for (const r of await Promise.allSettled(mails)) if (r.status === "rejected") console.error("enquiry email", r.reason?.message ?? r.reason)
+}

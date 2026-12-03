@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto"
 import { Router } from "express"
 import multer from "multer"
-import { env } from "../env.ts"
+import { sendEmail } from "../email.ts"
 import { prisma, publicUrl, storage } from "../db.ts"
 import type { Prisma } from "../generated/prisma/client.ts"
 import { auth, HttpError, requireRole } from "../middleware.ts"
-import { Id, InquiryList, ListingInput, MarkRead, StatusToggle } from "../schemas.ts"
+import { Id, InquiryList, ListingInput, Page, StatusToggle } from "../schemas.ts"
 import { page, property, propertyInclude, skipTake } from "../serialize.ts"
 
 export const brokerRoutes = Router()
@@ -24,27 +24,20 @@ const removeFiles = (paths: string[]) => paths.length && storage().remove(paths)
 // ---- Dashboard overview ----
 brokerRoutes.get("/stats", async (req, res) => {
   const ownerId = req.user!.id
-  const [byStatus, views, inquiries, unread, top, recent] = await Promise.all([
+  const [byStatus, byCategory, inquiries, unread, recent] = await Promise.all([
     prisma.property.groupBy({ by: ["status"], where: { ownerId }, _count: { _all: true } }),
-    prisma.property.aggregate({ where: { ownerId }, _sum: { viewCount: true } }),
+    prisma.property.groupBy({ by: ["category"], where: { ownerId }, _count: { _all: true } }),
     prisma.inquiry.count({ where: { brokerId: ownerId } }),
     prisma.inquiry.count({ where: { brokerId: ownerId, isRead: false } }),
-    prisma.property.findMany({
-      where: { ownerId },
-      orderBy: { viewCount: "desc" },
-      take: 5,
-      select: { id: true, title: true, status: true, viewCount: true, _count: { select: { inquiries: true } } },
-    }),
     prisma.inquiry.findMany({ where: { brokerId: ownerId }, orderBy: { createdAt: "desc" }, take: 4, include: { property: { select: { id: true, title: true } } } }),
   ])
   const count = Object.fromEntries(byStatus.map((s) => [s.status, s._count._all]))
   res.json({
     activeListings: count.ACTIVE ?? 0,
-    inReview: count.PENDING ?? 0,
-    totalViews: views._sum.viewCount ?? 0,
+    hiddenListings: count.INACTIVE ?? 0,
+    byCategory: Object.fromEntries(byCategory.map((c) => [c.category, c._count._all])),
     inquiries,
     unread,
-    topListings: top.map(({ _count, ...p }) => ({ ...p, inquiryCount: _count.inquiries })),
     recentInquiries: recent,
   })
 })
@@ -72,17 +65,23 @@ const ownListing = async (id: string, ownerId: string) => {
   return p
 }
 
-function listingData(body: unknown, ownerId: string) {
+/** Validated listing fields + photo rows. Photos must live in an uploader's folder: the owner's, or an admin's when an admin edits. */
+function listingData(body: unknown, ...uploaders: string[]) {
   const { images, ...data } = ListingInput.parse(body)
-  if (images.some((p) => !p.startsWith(`${ownerId}/`))) throw new HttpError(400, "Photos must be uploaded through /broker/uploads")
+  if (images.some((p) => !uploaders.some((u) => p.startsWith(`${u}/`)))) throw new HttpError(400, "Photos must be uploaded through /broker/uploads")
   const plot = data.category === "PLOT"
   const fields = { ...data, ...(plot && { bhk: null, bathrooms: null, furnishing: null, floor: null, totalFloors: null }) }
   return { fields, images: images.map((path, position) => ({ path, position })) }
 }
 
 brokerRoutes.get("/listings", async (req, res) => {
-  const rows = await prisma.property.findMany({ where: { ownerId: req.user!.id }, include: propertyInclude, orderBy: { createdAt: "desc" } })
-  res.json(rows.map(property))
+  const q = Page.parse(req.query)
+  const where = { ownerId: req.user!.id }
+  const [total, rows] = await prisma.$transaction([
+    prisma.property.count({ where }),
+    prisma.property.findMany({ where, include: propertyInclude, orderBy: { createdAt: "desc" }, ...skipTake(q) }),
+  ])
+  res.json({ items: rows.map(property), ...page(total, q) })
 })
 
 brokerRoutes.get("/listings/:id", async (req, res) => {
@@ -96,22 +95,25 @@ brokerRoutes.post("/listings", async (req, res) => {
   res.status(201).json(property(p))
 })
 
-// Any edit sends the listing back to review.
-brokerRoutes.put("/listings/:id", async (req, res) => {
-  const ownerId = req.user!.id
-  const old = await ownListing(Id.parse(req.params).id, ownerId)
-  const { fields, images } = listingData(req.body, ownerId)
+/** Replace a listing's fields and photos; storage files no longer used are removed. Shared with the admin edit route. */
+export async function replaceListing(old: { id: string; images: { path: string }[] }, body: unknown, ...uploaders: string[]) {
+  const { fields, images } = listingData(body, ...uploaders)
   const p = await prisma.property.update({
     where: { id: old.id },
-    data: { ...fields, status: "PENDING", rejectionReason: null, images: { deleteMany: {}, create: images } },
+    data: { ...fields, images: { deleteMany: {}, create: images } },
     include: propertyInclude,
   })
   const kept = new Set(images.map((i) => i.path))
   await removeFiles(old.images.map((i) => i.path).filter((p) => !kept.has(p)))
-  res.json(property(p))
+  return property(p)
+}
+
+brokerRoutes.put("/listings/:id", async (req, res) => {
+  const ownerId = req.user!.id
+  res.json(await replaceListing(await ownListing(Id.parse(req.params).id, ownerId), req.body, ownerId))
 })
 
-// Live <-> hidden. Pending and rejected listings can't be toggled.
+// Live <-> hidden. Legacy pending/rejected rows (pre-0003) can't be toggled.
 brokerRoutes.patch("/listings/:id/status", async (req, res) => {
   const { id } = Id.parse(req.params)
   const { status } = StatusToggle.parse(req.body)
@@ -140,12 +142,6 @@ brokerRoutes.get("/inquiries", async (req, res) => {
   res.json({ items, unread, ...page(total, q) })
 })
 
-brokerRoutes.patch("/inquiries/read", async (req, res) => {
-  const { ids } = MarkRead.parse(req.body)
-  const { count } = await prisma.inquiry.updateMany({ where: { id: { in: ids }, brokerId: req.user!.id }, data: { isRead: true } })
-  res.json({ updated: count })
-})
-
 // Emails the broker's contact card to the guest. The only place a broker's phone/email leaves the server.
 brokerRoutes.post("/inquiries/:id/share", async (req, res) => {
   const me = req.user!
@@ -171,18 +167,3 @@ brokerRoutes.post("/inquiries/:id/share", async (req, res) => {
   const updated = await prisma.inquiry.update({ where: { id: i.id }, data: { sharedAt: new Date(), isRead: true } })
   res.json(updated)
 })
-
-// Plain text on purpose: guest-supplied names can't inject HTML.
-async function sendEmail(to: string, subject: string, text: string, replyTo?: string) {
-  if (!env.RESEND_API_KEY) {
-    if (env.NODE_ENV === "production") throw new HttpError(503, "Email is not configured")
-    console.log(`[email:dev] to=${to} subject=${subject}\n${text}`)
-    return
-  }
-  const r = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: env.EMAIL_FROM, to, subject, text, reply_to: replyTo }),
-  })
-  if (!r.ok) throw new HttpError(502, `Email failed: ${await r.text()}`)
-}

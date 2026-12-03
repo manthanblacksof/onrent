@@ -28,11 +28,12 @@ test("inquiry needs a target", () => {
 })
 
 test("listing validation", () => {
-  const ok = { title: "T", description: "D", category: "SALE", propertyType: "APARTMENT", price: "100", areaSqft: "50", state: "Maharashtra", city: "Pune", locality: "Baner", address: "X", latitude: "18.5", longitude: "73.8", images: ["u/1.jpg"], amenities: ["Gym", "Gym"], bhk: "" }
+  const ok = { title: "T", description: "D", category: "SALE", propertyType: "APARTMENT", price: "100", areaSqft: "50", state: "Maharashtra", city: "Pune", locality: "Baner", address: "X", latitude: "18.5", longitude: "73.8", images: ["u/1.jpg", "u/2.jpg", "u/3.jpg", "u/4.jpg"], amenities: ["Gym", "Gym"], bhk: "" }
   const v = ListingInput.parse(ok)
   assert.equal(v.price, 100)
   assert.equal(v.bhk, undefined)
   assert.deepEqual(v.amenities, ["Gym"])
   assert.throws(() => ListingInput.parse({ ...ok, images: [] }))
+  assert.throws(() => ListingInput.parse({ ...ok, images: ok.images.slice(0, 3) }), /at least 4 photos/)
   assert.throws(() => ListingInput.parse({ ...ok, floor: 9, totalFloors: 3 }))
 })

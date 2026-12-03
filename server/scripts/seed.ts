@@ -38,19 +38,21 @@ const IMG = {
 const AVATARS = ["1507003211169-0a1dd7228f2d", "1494790108377-be9c29b29330", "1500648767791-00dcc994a43e", "1438761681033-6461ffad8d80"]
 
 const BROKERS = [
-  { name: "Rahul Mehta", email: "onrent-rahul.mehta@mailinator.com", phone: "+91 98200 12345", agency: "Mehta Realty", city: "Mumbai", experienceYears: 12, dealsClosed: 320 },
-  { name: "Priya Desai", email: "onrent-priya.desai@mailinator.com", phone: "+91 98450 33221", agency: "NestKey Homes", city: "Bengaluru", experienceYears: 8, dealsClosed: 210 },
-  { name: "Arjun Reddy", email: "onrent-arjun.reddy@mailinator.com", phone: "+91 99490 77810", agency: "Deccan Homes", city: "Hyderabad", experienceYears: 10, dealsClosed: 185 },
-  { name: "Sana Kulkarni", email: "onrent-sana.kulkarni@mailinator.com", phone: "+91 97300 45512", agency: "Pune Spaces", city: "Pune", experienceYears: 6, dealsClosed: 150 },
+  { name: "Rahul Mehta", email: "onrent-rahul.mehta@mailinator.com", phone: "+91 98200 12345", agency: "Mehta Realty", city: "Mumbai", experienceYears: 12 },
+  { name: "Priya Desai", email: "onrent-priya.desai@mailinator.com", phone: "+91 98450 33221", agency: "NestKey Homes", city: "Bengaluru", experienceYears: 8 },
+  { name: "Arjun Reddy", email: "onrent-arjun.reddy@mailinator.com", phone: "+91 99490 77810", agency: "Deccan Homes", city: "Hyderabad", experienceYears: 10 },
+  { name: "Sana Kulkarni", email: "onrent-sana.kulkarni@mailinator.com", phone: "+91 97300 45512", agency: "Pune Spaces", city: "Pune", experienceYears: 6 },
 ]
 
-type L = Record<string, any> & { by: number; photos: string[]; outcome?: "reject" | "pending" | "hide" }
-const LISTINGS: L[] = [
+type L = Record<string, any> & { by: number; photos: string[]; outcome?: "hide" }
+// Listings need at least 4 photos (ListingInput): pad short lists with other stock photos.
+const atLeast4 = (p: string[]) => [...new Set([...p, ...Object.values(IMG)])].slice(0, Math.max(4, p.length))
+const LISTINGS: L[] = ([
   // Mumbai (Rahul)
   { by: 0, title: "3 BHK Sea-facing Apartment", category: "SALE", propertyType: "APARTMENT", price: 42500000, areaSqft: 1450, bhk: 3, bathrooms: 3, furnishing: "SEMI_FURNISHED", floor: 14, totalFloors: 22, city: "Mumbai", locality: "Bandra West", address: "Carter Road", latitude: 19.0656, longitude: 72.8226, amenities: ["Parking", "Lift", "Gym", "Security", "Power Backup"], photos: [IMG.flat1, IMG.flat2, IMG.flat3], description: "Bright corner apartment with an uninterrupted sea view, modular kitchen and two balconies." },
   { by: 0, title: "2 BHK Furnished Flat in Powai", category: "RENT", propertyType: "APARTMENT", price: 65000, areaSqft: 950, bhk: 2, bathrooms: 2, furnishing: "FURNISHED", floor: 7, totalFloors: 18, city: "Mumbai", locality: "Powai", address: "Hiranandani Gardens", latitude: 19.1176, longitude: 72.906, amenities: ["Parking", "Lift", "Swimming Pool", "Gym", "Security"], photos: [IMG.flat4, IMG.flat5], description: "Lake-side township flat, fully furnished, close to IIT Bombay and the business district." },
   { by: 0, title: "Retail Shop on High Street", category: "COMMERCIAL", propertyType: "SHOP", price: 18500000, areaSqft: 600, bathrooms: 1, floor: 0, totalFloors: 4, city: "Mumbai", locality: "Andheri West", address: "Lokhandwala Market", latitude: 19.1364, longitude: 72.8296, amenities: ["Power Backup", "Security"], photos: [IMG.office2], description: "Ground-floor shop with 20 ft frontage in one of Andheri's busiest shopping streets." },
-  { by: 0, title: "Grade-A Office in Lower Parel", category: "COMMERCIAL", propertyType: "OFFICE", price: 350000, areaSqft: 3200, bathrooms: 4, furnishing: "FURNISHED", floor: 11, totalFloors: 25, city: "Mumbai", locality: "Lower Parel", address: "Senapati Bapat Marg", latitude: 18.9977, longitude: 72.8376, amenities: ["Parking", "Lift", "Power Backup", "Security", "Wi-Fi"], photos: [IMG.office1, IMG.office2], description: "Plug-and-play office for 45 seats with two cabins and a boardroom. Monthly rent.", outcome: "pending" },
+  { by: 0, title: "Grade-A Office in Lower Parel", category: "COMMERCIAL", propertyType: "OFFICE", price: 350000, areaSqft: 3200, bathrooms: 4, furnishing: "FURNISHED", floor: 11, totalFloors: 25, city: "Mumbai", locality: "Lower Parel", address: "Senapati Bapat Marg", latitude: 18.9977, longitude: 72.8376, amenities: ["Parking", "Lift", "Power Backup", "Security", "Wi-Fi"], photos: [IMG.office1, IMG.office2], description: "Plug-and-play office for 45 seats with two cabins and a boardroom. Monthly rent.", outcome: "hide" },
   // Bengaluru (Priya)
   { by: 1, title: "2 BHK Flat near Indiranagar Metro", category: "RENT", propertyType: "APARTMENT", price: 38000, areaSqft: 1100, bhk: 2, bathrooms: 2, furnishing: "FURNISHED", floor: 5, totalFloors: 12, city: "Bengaluru", locality: "Indiranagar", address: "12th Main, HAL 2nd Stage", latitude: 12.9719, longitude: 77.6412, amenities: ["Parking", "Lift", "Power Backup", "Wi-Fi"], photos: [IMG.flat4, IMG.flat5], description: "Fully furnished, walking distance to the metro and tech parks. Ideal for working professionals." },
   { by: 1, title: "3 BHK Lake-view Apartment", category: "SALE", propertyType: "APARTMENT", price: 18500000, areaSqft: 1680, bhk: 3, bathrooms: 3, furnishing: "SEMI_FURNISHED", floor: 9, totalFloors: 18, city: "Bengaluru", locality: "Hebbal", address: "Outer Ring Road", latitude: 13.0358, longitude: 77.597, amenities: ["Parking", "Lift", "Swimming Pool", "Club House", "Security"], photos: [IMG.lake, IMG.flat3], description: "Spacious apartment overlooking Hebbal lake, in a township with clubhouse and pool." },
@@ -73,8 +75,8 @@ const LISTINGS: L[] = [
   { by: 2, title: "Commercial Plot on Noida Expressway", category: "PLOT", propertyType: "PLOT", price: 45000000, areaSqft: 10800, city: "Noida", locality: "Sector 135", address: "Noida–Greater Noida Expressway", latitude: 28.4985, longitude: 77.403, amenities: ["Security"], photos: [IMG.plot], description: "Freehold commercial plot with expressway frontage. Suitable for showroom or office." },
   { by: 2, title: "Beach-side Villa in Kelambakkam", category: "SALE", propertyType: "VILLA", price: 24000000, areaSqft: 2800, bhk: 3, bathrooms: 4, furnishing: "FURNISHED", totalFloors: 2, city: "Chennai", locality: "OMR", address: "Kelambakkam", latitude: 12.7864, longitude: 80.2207, amenities: ["Parking", "Swimming Pool", "Security", "Park"], photos: [IMG.house5, IMG.villa2], description: "Gated villa a short walk from the beach, with a private pool and sea breeze all year." },
   { by: 3, title: "2 BHK Independent House in Anna Nagar", category: "RENT", propertyType: "INDEPENDENT_HOUSE", price: 42000, areaSqft: 1300, bhk: 2, bathrooms: 2, furnishing: "UNFURNISHED", totalFloors: 1, city: "Chennai", locality: "Anna Nagar", address: "2nd Avenue", latitude: 13.085, longitude: 80.2101, amenities: ["Parking", "Gas Pipeline"], photos: [IMG.house4], description: "Ground-floor independent house with car park, in a quiet lane off 2nd Avenue." },
-  { by: 1, title: "5 BHK Penthouse in Adyar", category: "SALE", propertyType: "APARTMENT", price: 75000000, areaSqft: 4800, bhk: 5, bathrooms: 5, furnishing: "FURNISHED", floor: 14, totalFloors: 14, city: "Chennai", locality: "Adyar", address: "Gandhi Nagar", latitude: 13.0012, longitude: 80.2565, amenities: ["Parking", "Lift", "Gym", "Swimming Pool", "Security", "Power Backup"], photos: [IMG.villa3, IMG.flat1], description: "Duplex penthouse with a private terrace pool. Contact details in description: 98xxxxxx", outcome: "reject" },
-]
+  { by: 1, title: "5 BHK Penthouse in Adyar", category: "SALE", propertyType: "APARTMENT", price: 75000000, areaSqft: 4800, bhk: 5, bathrooms: 5, furnishing: "FURNISHED", floor: 14, totalFloors: 14, city: "Chennai", locality: "Adyar", address: "Gandhi Nagar", latitude: 13.0012, longitude: 80.2565, amenities: ["Parking", "Lift", "Gym", "Swimming Pool", "Security", "Power Backup"], photos: [IMG.villa3, IMG.flat1], description: "Duplex penthouse with a private terrace pool. Contact details in description: 98xxxxxx", outcome: "hide" },
+] satisfies L[]).map((l) => ({ ...l, photos: atLeast4(l.photos) }))
 
 // ---------- run ----------
 // --reset: delete the seed accounts (auth users, profiles, listings, enquiries via cascade, and their storage files)
@@ -129,7 +131,7 @@ async function main() {
 
   step("Accounts: 1 admin + 4 brokers via /auth/signup")
   const admin = await account("OnRent Admin", ADMIN_EMAIL, "+91 90000 00001")
-  const brokers = []
+  const brokers: ((typeof BROKERS)[number] & Awaited<ReturnType<typeof account>>)[] = []
   for (const b of BROKERS) brokers.push({ ...b, ...(await account(b.name, b.email, b.phone)) })
   ok("5 accounts signed up, each with a Profile")
   await call("POST", "/auth/signup", { json: { name: "Dup", email: BROKERS[0].email, phone: "+91 90000 00009", password: PASSWORD }, expect: 409 })
@@ -150,7 +152,7 @@ async function main() {
   step("Broker profiles: avatar upload + PATCH /auth/me")
   for (const [i, b] of brokers.entries()) {
     const [av] = await upload(b.token, [blobs[AVATARS[i]]])
-    const me = await call("PATCH", "/auth/me", { token: b.token, json: { agency: b.agency, city: b.city, experienceYears: b.experienceYears, dealsClosed: b.dealsClosed, avatarPath: av.path } })
+    const me = await call("PATCH", "/auth/me", { token: b.token, json: { agency: b.agency, city: b.city, experienceYears: b.experienceYears, avatarPath: av.path } })
     assert.ok(me.avatarUrl?.includes("/storage/v1/object/public/"))
   }
   ok("4 profiles completed with avatars in Supabase Storage")
@@ -167,20 +169,20 @@ async function main() {
     const { by, photos, outcome, ...body } = l
     const paths = (await upload(brokers[by].token, photos.map((p) => blobs[p]))).map((u) => u.path)
     const p: any = await call("POST", "/broker/listings", { token: brokers[by].token, json: { ...body, state: STATE_OF[l.city], images: paths }, expect: 201 })
-    assert.equal(p.status, "PENDING")
+    assert.equal(p.status, "ACTIVE")
     assert.equal(p.images.length, photos.length)
     created.push({ ...l, id: p.id })
   }
-  ok(`${created.length} listings created, all PENDING, photos uploaded`)
+  ok(`${created.length} listings created, all live immediately, photos uploaded`)
   const base = { ...LISTINGS[0], state: STATE_OF[LISTINGS[0].city], by: undefined, photos: undefined }
   await call("POST", "/broker/listings", { token: brokers[0].token, json: { ...base, images: [] }, expect: 400 })
   ok("listing without photos → 400")
-  await call("POST", "/broker/listings", { token: brokers[0].token, json: { ...base, floor: 30, totalFloors: 10, images: ["x"] }, expect: 400 })
+  await call("POST", "/broker/listings", { token: brokers[0].token, json: { ...base, floor: 30, totalFloors: 10, images: ["a", "b", "c", "d"].map((x) => `${brokers[0].id}/${x}.jpg`) }, expect: 400 })
   ok("floor above total floors → 400")
-  await call("POST", "/broker/listings", { token: brokers[0].token, json: { ...base, images: [`${brokers[1].id}/stolen.jpg`] }, expect: 400 })
+  await call("POST", "/broker/listings", { token: brokers[0].token, json: { ...base, images: [1, 2, 3, 4].map((n) => `${brokers[1].id}/stolen${n}.jpg`) }, expect: 400 })
   ok("can't attach another broker's photos → 400")
-  assert.equal((await get("/properties")).total, 0)
-  ok("pending listings are hidden from public search")
+  assert.equal((await get("/properties")).total, created.length)
+  ok("new listings are public right away (no review queue)")
 
   step("Permissions")
   await get("/broker/stats", { expect: 401 })
@@ -191,30 +193,17 @@ async function main() {
   await call("PUT", `/broker/listings/${rahulsListing.id}`, { token: brokers[1].token, json: { ...base, images: ["x"] }, expect: 404 })
   await call("DELETE", `/broker/listings/${rahulsListing.id}`, { token: brokers[1].token, expect: 404 })
   ok("broker can't edit or delete another broker's listing → 404")
-  await call("PATCH", `/broker/listings/${rahulsListing.id}/status`, { token: brokers[0].token, json: { status: "ACTIVE" }, expect: 409 })
-  ok("broker can't self-publish a pending listing → 409")
+  await get("/admin/stats", { token: brokers[0].token, expect: 403 })
+  ok("broker → admin dashboard API 403")
+  const adminStats = await get("/admin/stats", { token: admin.token })
+  assert.equal(adminStats.listings, created.length)
+  assert.equal(Object.values(adminStats.byCategory as Record<string, number>).reduce((a, b) => a + b, 0), created.length)
+  ok("admin stats: total listings + per-category breakdown")
 
-  step("Admin moderation")
-  const queue = await get(`/admin/listings?status=PENDING&pageSize=50`, { token: admin.token })
-  assert.equal(queue.total, created.length)
-  assert.ok(queue.items[0].owner.email, "admin sees broker contact")
-  ok(`review queue shows all ${queue.total} pending, with broker contact`)
-  const toReject = created.find((l) => l.outcome === "reject")!
-  await call("PATCH", `/admin/listings/${toReject.id}`, { token: admin.token, json: { status: "REJECTED" }, expect: 400 })
-  ok("reject without reason → 400")
-  for (const l of created) {
-    if (l.outcome === "pending") continue
-    const json = l.outcome === "reject" ? { status: "REJECTED", reason: "Please remove phone numbers from the description and resubmit." } : { status: "ACTIVE" }
-    await call("PATCH", `/admin/listings/${l.id}`, { token: admin.token, json })
-  }
-  const rejected = await get(`/broker/listings/${toReject.id}`, { token: brokers[toReject.by].token })
-  assert.equal(rejected.status, "REJECTED")
-  assert.match(rejected.rejectionReason, /phone numbers/)
-  ok("approved the rest, rejected 1 (broker sees the reason), left 1 pending")
-
-  step("Broker: hide a listing, edit one (goes back to review)")
-  const toHide = created.find((l) => l.outcome === "hide")!
-  await call("PATCH", `/broker/listings/${toHide.id}/status`, { token: brokers[toHide.by].token, json: { status: "INACTIVE" } })
+  step("Broker: hide listings, edit one (stays live)")
+  const hidden = created.filter((l) => l.outcome === "hide")
+  for (const l of hidden) await call("PATCH", `/broker/listings/${l.id}/status`, { token: brokers[l.by].token, json: { status: "INACTIVE" } })
+  const toHide = hidden[0]
   assert.equal((await get(`/properties/${toHide.id}`, { expect: 404 })).error, "Listing not found")
   ok("hidden listing disappears from public")
   const toEdit = created[0]
@@ -223,12 +212,11 @@ async function main() {
     token: brokers[0].token,
     json: { ...base, price: 41000000, images: cur.images.map((i: any) => i.path) },
   })
-  assert.equal(edited.status, "PENDING")
+  assert.equal(edited.status, "ACTIVE")
   assert.equal(edited.price, 41000000)
-  await get(`/properties/${toEdit.id}`, { expect: 404 })
-  await call("PATCH", `/admin/listings/${toEdit.id}`, { token: admin.token, json: { status: "ACTIVE" } })
+  assert.equal((await get(`/properties/${toEdit.id}`)).price, 41000000)
   toEdit.price = 41000000
-  ok("edit → back to PENDING (off the site) → re-approved")
+  ok("edit goes live straight away")
 
   step("Public search: every filter checked against the seed data")
   const live = created.filter((l) => !l.outcome)
@@ -295,9 +283,8 @@ async function main() {
   assert.ok(!("phone" in d.owner) && !("email" in d.owner), "broker contact must not be public")
   assert.ok(!JSON.stringify(d).includes(BROKERS[live[0].by].phone))
   ok("detail shows broker name only, no phone/email anywhere in the payload")
-  await get(`/properties/${created.find((l) => l.outcome === "pending")!.id}`, { expect: 404 })
-  await get(`/properties/${toReject.id}`, { expect: 404 })
-  ok("pending / rejected listings → 404 publicly")
+  for (const l of hidden) await get(`/properties/${l.id}`, { expect: 404 })
+  ok("hidden listings → 404 publicly")
   const views = [9, 7, 6, 5, 4, 3, 3, 2, 2, 1, 1, 1] // spread so "Top picks" / "Most viewed" have an order
   for (const [i, n] of views.entries()) for (let k = 0; k < n && live[i]; k++) await call("POST", `/properties/${live[i].id}/view`, { expect: 204 })
   assert.equal((await get(`/properties/${live[0].id}`)).viewCount, views[0])
@@ -352,9 +339,9 @@ async function main() {
   const stats = await get("/broker/stats", { token: rahul.token })
   assert.equal(stats.inquiries, 6)
   assert.equal(stats.unread, 6)
-  assert.equal(stats.inReview, 1)
+  assert.equal(stats.hiddenListings, hidden.filter((l) => l.by === 0).length)
   assert.equal(stats.activeListings, rahulLive.length)
-  ok("dashboard stats: active, in review, views, enquiries, unread")
+  ok("dashboard stats: active, hidden, enquiries, unread")
   const two = inbox.items.slice(-2).map((i: any) => i.id)
   assert.equal((await call("PATCH", "/broker/inquiries/read", { token: rahul.token, json: { ids: two } })).updated, 2)
   assert.equal((await call("PATCH", "/broker/inquiries/read", { token: brokers[1].token, json: { ids: [inbox.items[0].id] } })).updated, 0)
@@ -365,6 +352,18 @@ async function main() {
   assert.ok(shared.sharedAt && shared.isRead)
   await call("POST", `/broker/inquiries/${ananya.id}/share`, { token: rahul.token, expect: 409 })
   ok("'Email my details' sent through Resend (to delivered@resend.dev); second send → 409")
+
+  step("Broker star reviews")
+  const rv = (json: object, expect = 201) => call("POST", `/brokers/${rahul.id}/reviews`, { json, expect })
+  await rv({ name: "Meera", rating: 5, comment: "Quick and honest." })
+  await rv({ name: "Kabir", rating: 4 })
+  await rv({ name: "X", rating: 6 }, 400)
+  const rated = await get(`/brokers/${rahul.id}`)
+  assert.equal(rated.reviewCount, 2)
+  assert.equal(rated.rating, 4.5)
+  assert.equal(rated.reviews[0].name, "Kabir")
+  assert.equal(Object.values(rated.byCategory as Record<string, number>).reduce((a, b) => a + b, 0), rated.listings.length)
+  ok("reviews: 1–5 stars only, average 4.5 of 2, listing breakdown matches")
 
   step("Admin: block / unblock a broker")
   const sana = brokers[3]

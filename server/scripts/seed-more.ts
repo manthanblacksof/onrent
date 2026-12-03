@@ -6,7 +6,6 @@ import { STATE_OF } from "./states.ts"
 
 const API = process.env.API_URL ?? "http://localhost:4000/api"
 const PASSWORD = "OnRent#2026"
-const ADMIN = "onrent-admin@mailinator.com"
 const BROKERS = ["rahul.mehta", "priya.desai", "arjun.reddy", "sana.kulkarni"].map((n) => `onrent-${n}@mailinator.com`)
 
 async function call<T = any>(method: string, path: string, { token, json, form }: { token?: string; json?: unknown; form?: FormData } = {}): Promise<T> {
@@ -34,7 +33,9 @@ const I = IMG
 type L = Record<string, unknown> & { by: number; photos: string[] }
 const apt = (furnishing: string, amenities: string[]) => ({ propertyType: "APARTMENT", furnishing, amenities })
 
-const LISTINGS: L[] = [
+// Listings need at least 4 photos (ListingInput): pad short lists with other stock photos.
+const atLeast4 = (p: string[]) => [...new Set([...p, ...Object.values(IMG)])].slice(0, Math.max(4, p.length))
+const LISTINGS: L[] = ([
   // Mumbai (Rahul)
   { by: 0, title: "2 BHK Sea-breeze Flat in Juhu", category: "RENT", ...apt("FURNISHED", ["Parking", "Lift", "Security", "Power Backup"]), price: 110000, areaSqft: 1050, bhk: 2, bathrooms: 2, floor: 6, totalFloors: 12, city: "Mumbai", locality: "Juhu", address: "Juhu Tara Road", latitude: 19.1075, longitude: 72.8263, photos: [I.flat2, I.flat4, I.flat5, I.flat1], description: "Five minutes' walk to Juhu beach, fully furnished with a sit-out balcony." },
   { by: 0, title: "3 BHK Skyline Apartment in Worli", category: "SALE", ...apt("SEMI_FURNISHED", ["Parking", "Lift", "Gym", "Swimming Pool", "Club House", "Security"]), price: 78000000, areaSqft: 1850, bhk: 3, bathrooms: 4, floor: 38, totalFloors: 60, city: "Mumbai", locality: "Worli", address: "Dr Annie Besant Road", latitude: 19.0176, longitude: 72.817, photos: [I.flat3, I.flat1, I.lake, I.flat6], description: "High-floor apartment with sea and Sea Link views, deck lounge and concierge." },
@@ -65,7 +66,7 @@ const LISTINGS: L[] = [
   { by: 3, title: "Shop in T. Nagar Shopping District", category: "COMMERCIAL", propertyType: "SHOP", amenities: ["Power Backup", "Security"], price: 36000000, areaSqft: 750, bathrooms: 1, floor: 0, totalFloors: 5, city: "Chennai", locality: "T. Nagar", address: "Usman Road", latitude: 13.0418, longitude: 80.2341, photos: [I.office2], description: "High-footfall ground-floor shop on Usman Road, ideal for textiles or jewellery." },
   { by: 2, title: "3 BHK Premium Apartment in Nungambakkam", category: "SALE", ...apt("FURNISHED", ["Parking", "Lift", "Gym", "Swimming Pool", "Security", "Power Backup"]), price: 48000000, areaSqft: 2100, bhk: 3, bathrooms: 3, floor: 7, totalFloors: 10, city: "Chennai", locality: "Nungambakkam", address: "Khader Nawaz Khan Road", latitude: 13.06, longitude: 80.242, photos: [I.flat3, I.villa1, I.flat6, I.flat5], description: "Elegant apartment off Khader Nawaz Khan Road, in the heart of the city." },
   { by: 3, title: "Warehouse near Porur Junction", category: "COMMERCIAL", propertyType: "WAREHOUSE", amenities: ["Parking", "Security", "Power Backup"], price: 280000, areaSqft: 12000, bathrooms: 2, totalFloors: 1, city: "Chennai", locality: "Porur", address: "Mount–Poonamallee Road", latitude: 13.0382, longitude: 80.1565, photos: [I.office2, I.plot], description: "28 ft clear height, two docks and 24x7 truck access off the bypass. Monthly rent." },
-]
+] satisfies L[]).map((l) => ({ ...l, photos: atLeast4(l.photos) }))
 
 const GUESTS = [
   ["Aditya Kulkarni", "+91 98201 44120", "Is this still available? Can I visit on Sunday?"],
@@ -86,7 +87,6 @@ async function main() {
     console.log("Extra data already added. Nothing to do.")
     return
   }
-  const admin = await login(ADMIN)
   const tokens = await Promise.all(BROKERS.map(login))
 
   const ids = [...new Set(LISTINGS.flatMap((l) => l.photos))]
@@ -106,7 +106,6 @@ async function main() {
     photos.forEach((p, i) => form.append("photos", blobs[p], `p${i}.jpg`))
     const paths = (await call<{ path: string }[]>("POST", "/broker/uploads", { token: tokens[by], form })).map((u) => u.path)
     const p = await call("POST", "/broker/listings", { token: tokens[by], json: { ...body, state: STATE_OF[body.city as string], images: paths } })
-    await call("PATCH", `/admin/listings/${p.id}`, { token: admin, json: { status: "ACTIVE" } })
     // Spread views so "Most viewed" isn't all zeros
     await prisma.property.update({ where: { id: p.id }, data: { viewCount: 3 + ((created.length * 7) % 40) } })
     created.push({ id: p.id, ownerId: p.ownerId })

@@ -63,11 +63,11 @@ model Profile {
   city            String?
   avatarPath      String? // Supabase storage object path
   experienceYears Int     @default(0)
-  dealsClosed     Int     @default(0)
   isBlocked Boolean    @default(false)
   createdAt DateTime   @default(now())
   listings  Property[]
   inquiries Inquiry[]
+  reviews   BrokerReview[]
 }
 
 model Property {
@@ -78,7 +78,7 @@ model Property {
   description     String
   category        Category
   propertyType    PropertyType
-  status          ListingStatus   @default(PENDING)
+  status          ListingStatus   @default(ACTIVE) // live on submit; there is no admin review queue
   rejectionReason String?
   price           BigInt // INR; rent = per month
   areaSqft        Int
@@ -139,4 +139,17 @@ model Inquiry {
 
   @@index([brokerId, isRead, createdAt]) // bell: unread count + latest
   @@index([propertyId, createdAt])
+}
+
+// Guest star review on a broker's public profile (no login, rate-limited like enquiries).
+model BrokerReview {
+  id        String   @id @default(cuid())
+  brokerId  String   @db.Uuid
+  broker    Profile  @relation(fields: [brokerId], references: [id], onDelete: Cascade)
+  name      String
+  rating    Int // 1-5, CHECK constraint in migration 0003
+  comment   String?
+  createdAt DateTime @default(now())
+
+  @@index([brokerId, createdAt])
 }

@@ -46,6 +46,7 @@ const limiter = (limit: number) =>
   rateLimit({ windowMs: 15 * 60_000, limit, standardHeaders: "draft-8", legacyHeaders: false, message: { error: "Too many requests, try again later" } })
 export const authLimiter = limiter(20)
 export const inquiryLimiter = limiter(10)
+export const reviewLimiter = limiter(10)
 export const viewLimiter = limiter(300)
 
 export const notFound: RequestHandler = (req) => {

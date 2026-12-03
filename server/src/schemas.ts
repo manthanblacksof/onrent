@@ -2,6 +2,8 @@ import { z } from "zod"
 import { Category, Furnishing, ListingStatus, Possession, PropertyType } from "./generated/prisma/enums.ts"
 
 // Keep in sync with AMENITIES in src/lib/mock-data.ts (frontend)
+export const MIN_PHOTOS = 4 // keep in sync with MIN_PHOTOS in src/components/broker/listing-form.tsx
+
 export const AMENITIES = ["Parking", "Lift", "Power Backup", "Gym", "Swimming Pool", "Security", "Club House", "Park", "Wi-Fi", "Gas Pipeline"] as const
 
 const str = (max: number) => z.string().trim().min(1).max(max)
@@ -26,7 +28,6 @@ export const ProfileUpdate = z
     city: str(60).nullable(),
     avatarPath: z.string().max(200).nullable(),
     experienceYears: int(0, 80),
-    dealsClosed: int(0, 100_000),
   })
   .partial()
 
@@ -86,18 +87,15 @@ export const ListingInput = z
     latitude: z.coerce.number().min(-90).max(90),
     longitude: z.coerce.number().min(-180).max(180),
     amenities: many(z.enum(AMENITIES)).transform((a) => [...new Set(a)]),
-    images: z.array(z.string().max(200)).min(1, "Add at least one photo").max(20), // storage paths from POST /broker/uploads, first = cover
+    images: z.array(z.string().max(200)).min(MIN_PHOTOS, `Add at least ${MIN_PHOTOS} photos`).max(20), // storage paths from POST /broker/uploads, first = cover
   })
   .refine((v) => v.floor == null || v.totalFloors == null || v.floor <= v.totalFloors, { path: ["floor"], message: "Floor is above total floors" })
 
 export const StatusToggle = z.object({ status: z.enum([ListingStatus.ACTIVE, ListingStatus.INACTIVE]) })
-export const MarkRead = z.object({ ids: z.array(z.string().max(50)).min(1).max(100) })
 export const InquiryList = Page.extend({ unread: opt(z.enum(["true", "false"])).transform((v) => v === "true") })
 
-export const Review = z
-  .object({ status: z.enum([ListingStatus.ACTIVE, ListingStatus.REJECTED]), reason: opt(str(500)) })
-  .refine((v) => v.status !== "REJECTED" || v.reason, { path: ["reason"], message: "Give a reason when rejecting" })
-export const AdminListings = Page.extend({ status: opt(z.enum(ListingStatus)).default("PENDING") })
+export const ReviewInput = z.object({ name: str(80), rating: int(1, 5), comment: opt(z.string().trim().max(1000)) })
+export const AdminListings = Page.extend({ q: opt(z.string().trim().max(100)) })
 export const AdminUsers = Page.extend({ q: opt(z.string().trim().max(100)) })
 export const Block = z.object({ isBlocked: z.boolean() })
 
