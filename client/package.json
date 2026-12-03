@@ -8,8 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "dev:web": "next dev",
-    "dev:api": "npm --prefix server run dev",
-    "postinstall": "npm --prefix server install"
+    "dev:api": "npm --prefix ../server run dev"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
