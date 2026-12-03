@@ -31,10 +31,10 @@ export default async function HomePage() {
           <p className="mb-5 flex items-center gap-1.5 rounded-full bg-scrim/40 px-3 py-1 text-sm text-on-scrim backdrop-blur">
             <MapPin className="size-4" /> Showing properties <CurrentLocation />
           </p>
-          <h1 className="max-w-3xl text-4xl font-semibold tracking-tight text-on-scrim sm:text-5xl">
+          <h1 className="max-w-3xl text-3xl font-semibold tracking-tight text-on-scrim sm:text-4xl lg:text-5xl">
             Find a place you&apos;ll love to call home
           </h1>
-          <p className="mt-4 max-w-xl text-lg text-on-scrim/80">
+          <p className="mt-3 max-w-xl text-base text-on-scrim/80 sm:mt-4 sm:text-lg">
             Thousands of verified homes, offices, plots and PGs. Call owners directly — no sign-up required.
           </p>
           <div className="mt-10 flex w-full justify-center">
