@@ -1,10 +1,9 @@
 import Link from "next/link"
-import { ExternalLink, Menu } from "lucide-react"
+import { ExternalLink } from "lucide-react"
 import { BrokerNav } from "@/components/broker/broker-nav"
+import { MobileMenu } from "@/components/mobile-menu"
 import { SessionArea } from "@/components/session-area"
-import { Logo } from "@/components/site-header"
-import { Button } from "@/components/ui/button"
-import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
+import { Logo, menuItem } from "@/components/site-header"
 
 // Sidebar + top bar shared by the broker dashboard and the admin area.
 export function DashboardShell({ area, children }: { area: "broker" | "admin"; children: React.ReactNode }) {
@@ -17,16 +16,13 @@ export function DashboardShell({ area, children }: { area: "broker" | "admin"; c
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/80 px-4 backdrop-blur">
-          <Sheet>
-            <SheetTrigger render={<Button variant="ghost" size="icon" className="md:hidden" aria-label="Open menu" />}>
-              <Menu />
-            </SheetTrigger>
-            <SheetContent side="left" className="w-64 gap-6 p-4">
-              <SheetTitle className="sr-only">Navigation</SheetTitle>
-              <Logo />
-              <BrokerNav area={area} />
-            </SheetContent>
-          </Sheet>
+          <MobileMenu className="md:hidden">
+            <Logo />
+            <BrokerNav area={area} />
+            <Link href="/" className={menuItem}>
+              <ExternalLink /> View site
+            </Link>
+          </MobileMenu>
           <div className="ml-auto flex items-center gap-2">
             <Link href="/" className="hidden items-center gap-1 text-sm text-muted-foreground hover:text-foreground sm:flex">
               View site <ExternalLink className="size-3.5" />

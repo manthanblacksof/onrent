@@ -1,6 +1,6 @@
 import { Suspense } from "react"
 import Link from "next/link"
-import { LogIn } from "lucide-react"
+import { LayoutDashboard, LogIn } from "lucide-react"
 import { AccountMenu } from "@/components/account-menu"
 import { NotificationBell } from "@/components/broker/inquiries"
 import { buttonVariants } from "@/components/ui/button"
@@ -20,7 +20,8 @@ async function Account() {
   const me = await getMe()
   if (!me)
     return (
-      <Link href="/broker/login" className={buttonVariants({ variant: "outline" })}>
+      // on phones the login link lives in the mobile menu instead
+      <Link href="/broker/login" className={buttonVariants({ variant: "outline", className: "hidden sm:inline-flex" })}>
         <LogIn /> Login as broker
       </Link>
     )
@@ -30,5 +31,27 @@ async function Account() {
       <NotificationBell inquiries={inbox.items} unread={inbox.unread} />
       <AccountMenu me={me} />
     </>
+  )
+}
+
+// The account entry inside the mobile menu: login when signed out, dashboard when signed in.
+export function MobileAccountLink({ className }: { className?: string }) {
+  return (
+    <Suspense>
+      <AccountLink className={className} />
+    </Suspense>
+  )
+}
+
+async function AccountLink({ className }: { className?: string }) {
+  const me = await getMe()
+  return me ? (
+    <Link href="/broker" className={className}>
+      <LayoutDashboard /> My dashboard
+    </Link>
+  ) : (
+    <Link href="/broker/login" className={className}>
+      <LogIn /> Login as broker
+    </Link>
   )
 }
