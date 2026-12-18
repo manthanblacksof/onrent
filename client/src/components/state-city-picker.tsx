@@ -20,6 +20,7 @@ export function StateCityPicker({
   required,
   className,
   inputClassName,
+  onChange,
 }: {
   cities?: City[]
   defaultState?: string
@@ -27,6 +28,7 @@ export function StateCityPicker({
   required?: boolean
   className?: string
   inputClassName?: string
+  onChange?: (state: string | null, city: string | null) => void // fires when either is picked or cleared
 }) {
   const [state, setState] = useState<string | null>(defaultState || null)
   const [city, setCity] = useState<string | null>(defaultCity || null)
@@ -50,6 +52,7 @@ export function StateCityPicker({
         onValueChange={(s: string | null) => {
           setState(s)
           setCity(null)
+          onChange?.(s, null)
         }}
       >
         <ComboboxInput placeholder="State" aria-label="State" required={required} showClear={!!state} className={cn("w-full", inputClassName)} />
@@ -70,7 +73,11 @@ export function StateCityPicker({
         required={required}
         items={options}
         value={city}
-        onValueChange={(c: string | null) => setCity(c?.startsWith(ADD) ? c.slice(ADD.length) : c)}
+        onValueChange={(c: string | null) => {
+          const v = c?.startsWith(ADD) ? c.slice(ADD.length) : c
+          setCity(v)
+          onChange?.(state, v)
+        }}
         onInputValueChange={setTyped}
         itemToStringLabel={(c: string) => (c.startsWith(ADD) ? c.slice(ADD.length) : c)}
         disabled={!state}

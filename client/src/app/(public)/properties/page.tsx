@@ -1,27 +1,14 @@
 import { Suspense } from "react"
-import Form from "next/form"
 import Link from "next/link"
 import { ChevronLeft, ChevronRight, SearchX } from "lucide-react"
-import { Choice } from "@/components/choice"
 import { CurrentLocation } from "@/components/current-location"
-import { FilterDrawer } from "@/components/filter-drawer"
+import { FilterBar } from "@/components/filter-bar"
 import { PropertyCard } from "@/components/property-card"
-import { StateCityPicker } from "@/components/state-city-picker"
-import { Button, buttonVariants } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { AMENITIES, CATEGORIES, FURNISHING, PROPERTY_TYPES } from "@/lib/catalog"
+import { buttonVariants } from "@/components/ui/button"
 import { getCities, searchProperties } from "@/lib/server"
 import { cn } from "@/lib/utils"
 
-const PAGE_SIZE = 6
-const SORTS = [
-  { value: "newest", label: "Newest first" },
-  { value: "price-asc", label: "Price: low to high" },
-  { value: "price-desc", label: "Price: high to low" },
-  { value: "popular", label: "Most viewed" },
-]
+const PAGE_SIZE = 12 // divides into 2, 3 and 4 columns
 
 type SP = Record<string, string | string[] | undefined>
 const one = (v: SP[string]) => (Array.isArray(v) ? v[0] : v) ?? ""
@@ -57,57 +44,11 @@ async function Results({ searchParams }: Pick<PageProps<"/properties">, "searchP
     return `/properties${u.size ? `?${u}` : ""}`
   }
 
-  const active = ["category", "state", "city", "type", "min", "max", "bhk", "furnishing", "amenity"].reduce((n, k) => n + many(sp[k]).filter(Boolean).length, 0)
 
   return (
-    <div className="mt-6 grid gap-8 lg:grid-cols-[260px_1fr]">
-      <FilterDrawer active={active}>
-        {/* key resets defaultValues when the URL changes */}
-        <Form action="/properties" key={JSON.stringify(sp)} className="surface space-y-5 p-5 max-lg:rounded-none max-lg:border-0 max-lg:shadow-none">
-          {one(sp.bbox) && <input type="hidden" name="bbox" value={one(sp.bbox)} />}
-          <Field label="Search" htmlFor="q">
-            <Input id="q" name="q" defaultValue={one(sp.q)} placeholder="Locality or keyword…" />
-          </Field>
-          <Field label="Looking to" htmlFor="category">
-            <Choice any id="category" name="category" defaultValue={one(sp.category)} items={CATEGORIES} />
-          </Field>
-          <div className="space-y-2">
-            <Label>Location</Label>
-            <StateCityPicker cities={cities} defaultState={one(sp.state)} defaultCity={one(sp.city)} className="sm:grid-cols-1" />
-          </div>
-          <Field label="Property type" htmlFor="type">
-            <Choice any id="type" name="type" defaultValue={one(sp.type)} items={PROPERTY_TYPES} />
-          </Field>
-          <Field label="Budget (₹)" htmlFor="min">
-            <div className="flex gap-2">
-              <Input id="min" name="min" type="number" min={0} defaultValue={one(sp.min)} placeholder="Min" />
-              <Input name="max" type="number" min={0} defaultValue={one(sp.max)} placeholder="Max" aria-label="Max budget" />
-            </div>
-          </Field>
-          <Field label="BHK" htmlFor="bhk">
-            <Choice any id="bhk" name="bhk" defaultValue={one(sp.bhk)} items={["1", "2", "3", "4"].map((n) => ({ value: n, label: n === "4" ? "4+ BHK" : `${n} BHK` }))} />
-          </Field>
-          <Field label="Furnishing" htmlFor="furnishing">
-            <Choice any id="furnishing" name="furnishing" defaultValue={one(sp.furnishing)} items={FURNISHING} />
-          </Field>
-          <fieldset className="space-y-2">
-            <legend className="mb-2 text-sm font-medium">Amenities</legend>
-            {AMENITIES.map((a) => (
-              <Label key={a} className="font-normal">
-                <Checkbox name="amenity" value={a} defaultChecked={many(sp.amenity).includes(a)} />
-                {a}
-              </Label>
-            ))}
-          </fieldset>
-          <Field label="Sort by" htmlFor="sort">
-            <Choice id="sort" name="sort" defaultValue={one(sp.sort) || "newest"} items={SORTS} />
-          </Field>
-          <div className="flex gap-2">
-            <Button type="submit" className="flex-1">Apply filters</Button>
-            <Link href="/properties" className={buttonVariants({ variant: "outline" })}>Clear</Link>
-          </div>
-        </Form>
-      </FilterDrawer>
+    <div className="mt-6 space-y-6">
+      {/* key: fresh defaults whenever the URL changes (Clear, header links) */}
+      <FilterBar key={JSON.stringify(sp)} sp={Object.fromEntries(Object.entries(sp).map(([k, v]) => [k, many(v)]))} cities={cities} />
 
       <section>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -121,7 +62,7 @@ async function Results({ searchParams }: Pick<PageProps<"/properties">, "searchP
           </p>
         </div>
         {items.length ? (
-          <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-3 gap-x-2 gap-y-5 sm:gap-x-5 sm:gap-y-8 lg:grid-cols-4">
             {items.map((p) => (
               <PropertyCard key={p.id} p={p} />
             ))}
@@ -155,15 +96,6 @@ async function Results({ searchParams }: Pick<PageProps<"/properties">, "searchP
           </nav>
         )}
       </section>
-    </div>
-  )
-}
-
-function Field({ label, htmlFor, children }: { label: string; htmlFor: string; children: React.ReactNode }) {
-  return (
-    <div className="space-y-2">
-      <Label htmlFor={htmlFor}>{label}</Label>
-      {children}
     </div>
   )
 }

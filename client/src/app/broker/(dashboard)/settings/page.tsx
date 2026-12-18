@@ -1,5 +1,6 @@
 import { Suspense } from "react"
 import { ProfileForm } from "@/components/broker/profile-form"
+import { VerifyEmailCard } from "@/components/broker/verify-email"
 import { getMe } from "@/lib/server"
 
 export default function SettingsPage() {
@@ -18,5 +19,12 @@ export default function SettingsPage() {
 
 async function Form() {
   const me = await getMe()
-  return me && <ProfileForm me={me} />
+  return (
+    me && (
+      <div className="space-y-6">
+        <VerifyEmailCard email={me.email} verified={me.emailVerified} />
+        <ProfileForm me={me} />
+      </div>
+    )
+  )
 }

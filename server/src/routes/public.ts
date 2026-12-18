@@ -57,6 +57,7 @@ const brokerSelect = {
   agency: true,
   city: true,
   avatarPath: true,
+  emailVerified: true,
   experienceYears: true,
   createdAt: true,
   _count: { select: { listings: { where: { status: "ACTIVE" } } } },

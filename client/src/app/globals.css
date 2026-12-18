@@ -171,3 +171,12 @@
     @apply font-sans;
   }
 }
+/* Logo marquee (logo-marquee.tsx): the track holds its items twice, so -50% lands on an identical frame */
+@theme {
+  --animate-marquee: marquee 40s linear infinite;
+  @keyframes marquee {
+    to {
+      transform: translateX(-50%);
+    }
+  }
+}

@@ -1,8 +1,10 @@
+import { createHash, randomInt, timingSafeEqual } from "node:crypto"
 import { Router } from "express"
 import type { Session } from "@supabase/supabase-js"
 import { anonClient, prisma, supabase } from "../db.ts"
+import { sendEmail } from "../email.ts"
 import { auth, authLimiter, HttpError } from "../middleware.ts"
-import { Login, ProfileUpdate, Refresh, Signup } from "../schemas.ts"
+import { Login, ProfileUpdate, Refresh, Signup, VerifyCode } from "../schemas.ts"
 import { broker } from "../serialize.ts"
 
 export const authRoutes = Router()
@@ -49,6 +51,43 @@ authRoutes.post("/logout", auth, async (req, res) => {
 
 authRoutes.get("/me", auth, (req, res) => {
   res.json(broker(req.user!))
+})
+
+// ---- Email verification (OTP) ----
+// Limits are per user, not per IP: these calls arrive from the Next server, so every visitor shares one IP.
+const OTP_TTL = 10 * 60_000
+const OTP_COOLDOWN = 60_000
+const OTP_MAX_ATTEMPTS = 5
+const sha256 = (s: string) => createHash("sha256").update(s).digest("hex")
+
+authRoutes.post("/verify-email/send", auth, async (req, res) => {
+  const me = req.user!
+  if (me.emailVerified) throw new HttpError(409, "Email already verified")
+  const last = await prisma.emailOtp.findUnique({ where: { profileId: me.id } })
+  if (last && Date.now() - last.createdAt.getTime() < OTP_COOLDOWN) throw new HttpError(429, "Wait a minute before asking for a new code")
+  const code = String(randomInt(0, 1_000_000)).padStart(6, "0")
+  const row = { codeHash: sha256(code), attempts: 0, expiresAt: new Date(Date.now() + OTP_TTL), createdAt: new Date() }
+  await prisma.emailOtp.upsert({ where: { profileId: me.id }, create: { profileId: me.id, ...row }, update: row })
+  await sendEmail(me.email, "Your OnRent verification code", `Your OnRent verification code is ${code}\n\nIt expires in 10 minutes. If you didn't ask for it, ignore this email.`)
+  res.status(204).end()
+})
+
+authRoutes.post("/verify-email", auth, async (req, res) => {
+  const { code } = VerifyCode.parse(req.body)
+  const me = req.user!
+  if (me.emailVerified) return void res.json(broker(me))
+  const otp = await prisma.emailOtp.findUnique({ where: { profileId: me.id } })
+  if (!otp || otp.expiresAt < new Date() || otp.attempts >= OTP_MAX_ATTEMPTS) throw new HttpError(400, "Code expired, send a new one")
+  const a = Buffer.from(sha256(code)), b = Buffer.from(otp.codeHash)
+  if (!timingSafeEqual(a, b)) {
+    await prisma.emailOtp.update({ where: { profileId: me.id }, data: { attempts: { increment: 1 } } })
+    throw new HttpError(400, "Wrong code")
+  }
+  const [profile] = await prisma.$transaction([
+    prisma.profile.update({ where: { id: me.id }, data: { emailVerified: true } }),
+    prisma.emailOtp.delete({ where: { profileId: me.id } }),
+  ])
+  res.json(broker(profile))
 })
 
 authRoutes.patch("/me", auth, async (req, res) => {

@@ -163,7 +163,7 @@ async function Property({ params }: Pick<PageProps<"/properties/[id]">, "params"
               <div>
                 <p className="flex items-center gap-1 font-medium">
                   <Link href={`/brokers/${p.owner.id}`} className="hover:underline">{p.owner.name}</Link>
-                  <BadgeCheck className="size-4 text-primary" aria-label="Verified" />
+                  {p.owner.emailVerified && <BadgeCheck className="size-4 fill-blue-500 text-white" aria-label="Verified" />}
                 </p>
                 <p className="text-sm text-muted-foreground">{p.owner.agency ? `${p.owner.agency} · Broker` : "Broker"}</p>
               </div>

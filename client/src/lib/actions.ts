@@ -90,6 +90,20 @@ export async function saveProfile(body: Record<string, unknown>) {
   })
 }
 
+// ---- Email verification (OTP) ----
+export async function sendVerifyCode() {
+  return run(() => authed("/auth/verify-email/send", { method: "POST" }))
+}
+
+export async function verifyEmail(code: string) {
+  return run(async () => {
+    await authed("/auth/verify-email", { method: "POST", json: { code } })
+    updateTag("properties") // blue tick on public pages
+    updateTag("dashboard")
+    refresh()
+  })
+}
+
 // ---- Broker reviews ----
 /** The browser posts the review to the API itself (per-visitor rate limit); this just shows it on the cached profile. */
 export async function reviewPosted() {

@@ -63,11 +63,23 @@ model Profile {
   city            String?
   avatarPath      String? // Supabase storage object path
   experienceYears Int     @default(0)
+  emailVerified   Boolean @default(false) // OTP-confirmed email = blue tick; required to post listings
   isBlocked Boolean    @default(false)
   createdAt DateTime   @default(now())
   listings  Property[]
   inquiries Inquiry[]
   reviews   BrokerReview[]
+  emailOtp  EmailOtp?
+}
+
+// Pending email-verification code, one per profile. Own table so the hash never rides along on Profile reads.
+model EmailOtp {
+  profileId String   @id @db.Uuid
+  profile   Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  codeHash  String // sha256 of the 6-digit code
+  attempts  Int      @default(0)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
 }
 
 model Property {

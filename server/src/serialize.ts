@@ -2,7 +2,7 @@ import { publicUrl } from "./db.ts"
 import type { Prisma } from "./generated/prisma/client.ts"
 
 // Public broker fields only. phone/email are private: they leave the server only in the "share details" email.
-export const publicOwner = { select: { id: true, name: true, agency: true, city: true, avatarPath: true } } as const
+export const publicOwner = { select: { id: true, name: true, agency: true, city: true, avatarPath: true, emailVerified: true } } as const
 
 export const propertyInclude = {
   owner: publicOwner,

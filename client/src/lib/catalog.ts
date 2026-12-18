@@ -56,7 +56,7 @@ export const initials = (name: string) => name.split(" ").map((w) => w[0]).join(
 
 export type City = { name: string; state: string; count: number }
 
-export type Owner = { id: string; name: string; agency: string | null; city: string | null; avatarUrl: string | null }
+export type Owner = { id: string; name: string; agency: string | null; city: string | null; avatarUrl: string | null; emailVerified: boolean }
 
 export type Property = {
   id: string

@@ -3,6 +3,7 @@ import Link from "next/link"
 import { ArrowRight, BadgeCheck, MapPin, PhoneCall, Star, Zap } from "lucide-react"
 import { CurrentLocation } from "@/components/current-location"
 import { HeroSearch } from "@/components/hero-search"
+import { LogoMarquee } from "@/components/logo-marquee"
 import { NearbyBuys } from "@/components/nearby-buys"
 import { PropertyCard } from "@/components/property-card"
 import { PropertyCarousel } from "@/components/property-carousel"
@@ -106,7 +107,7 @@ export default async function HomePage() {
                 <Link href={`/brokers/${b.id}`} className="hover:underline">
                   {b.name}
                 </Link>
-                <BadgeCheck className="size-4 text-primary" aria-label="Verified" />
+                {b.emailVerified && <BadgeCheck className="size-4 fill-blue-500 text-white" aria-label="Verified" />}
               </h3>
               <p className="text-sm text-muted-foreground">{[b.agency, b.city].filter(Boolean).join(" · ") || "Broker"}</p>
               <dl className="mt-4 grid w-full grid-cols-3 border-t pt-4 text-sm">
@@ -159,6 +160,13 @@ export default async function HomePage() {
             Post a free listing <ArrowRight />
           </Link>
         </div>
+      </section>
+
+      {/* Partners */}
+      {/* same width as the Broker CTA above */}
+      <section className="mx-auto max-w-7xl px-4 pb-20">
+        <SectionHeading title="Trusted by leading developers" subtitle="Builders and agencies listing with OnRent" />
+        <LogoMarquee />
       </section>
     </>
   )

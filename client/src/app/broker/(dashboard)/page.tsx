@@ -2,6 +2,7 @@ import { Suspense } from "react"
 import Link from "next/link"
 import { Building2, Inbox, Plus } from "lucide-react"
 import { ListingsTable } from "@/components/broker/listings-table"
+import { VerifyTag } from "@/components/broker/verify-email"
 import { CategoryBreakdown } from "@/components/category-breakdown"
 import { Pager } from "@/components/pager"
 import { buttonVariants } from "@/components/ui/button"
@@ -47,7 +48,9 @@ async function Overview() {
     <div className="space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{greeting()}, {me?.name.split(" ")[0]}</h1>
+          <h1 className="flex flex-wrap items-center gap-2 text-2xl font-semibold tracking-tight">
+            {greeting()}, {me?.name.split(" ")[0]} {me && <VerifyTag verified={me.emailVerified} />}
+          </h1>
           <p className="text-muted-foreground">Here&apos;s how your listings are doing.</p>
         </div>
         <Link href="/broker/listings/new" className={buttonVariants({ size: "lg", className: "px-4" })}>

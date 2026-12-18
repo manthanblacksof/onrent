@@ -90,6 +90,8 @@ brokerRoutes.get("/listings/:id", async (req, res) => {
 
 brokerRoutes.post("/listings", async (req, res) => {
   const ownerId = req.user!.id
+  // 409, not 403: the web app treats 401/403 as a dead session and signs the user out
+  if (!req.user!.emailVerified) throw new HttpError(409, "Verify your email before posting a listing")
   const { fields, images } = listingData(req.body, ownerId)
   const p = await prisma.property.create({ data: { ...fields, ownerId, images: { create: images } }, include: propertyInclude })
   res.status(201).json(property(p))

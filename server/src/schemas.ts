@@ -19,6 +19,7 @@ export const Page = z.object({ page: opt(int(1, 10_000)).default(1), pageSize: o
 export const Signup = z.object({ name: str(80), phone, email: z.email().max(254), password: z.string().min(8).max(72) })
 export const Login = z.object({ email: z.email(), password: z.string().min(1).max(72) })
 export const Refresh = z.object({ refresh_token: z.string().min(1) })
+export const VerifyCode = z.object({ code: z.string().trim().regex(/^[0-9]{6}$/, "Enter the 6-digit code") })
 
 export const ProfileUpdate = z
   .object({

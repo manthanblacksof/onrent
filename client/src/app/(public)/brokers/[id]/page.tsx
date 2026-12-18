@@ -32,7 +32,7 @@ async function Profile({ params }: Pick<PageProps<"/brokers/[id]">, "params">) {
         </div>
         <div className="flex-1">
           <h1 className="flex items-center justify-center gap-2 text-2xl font-semibold tracking-tight sm:justify-start">
-            {b.name} <BadgeCheck className="size-5 text-primary" aria-label="Verified" />
+            {b.name} {b.emailVerified && <BadgeCheck className="size-5 fill-blue-500 text-white" aria-label="Verified" />}
           </h1>
           {b.agency && <p className="text-muted-foreground">{b.agency}</p>}
           {b.city && (
