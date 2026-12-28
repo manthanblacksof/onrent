@@ -20,6 +20,8 @@ export const Signup = z.object({ name: str(80), phone, email: z.email().max(254)
 export const Login = z.object({ email: z.email(), password: z.string().min(1).max(72) })
 export const Refresh = z.object({ refresh_token: z.string().min(1) })
 const newPassword = z.string().min(8).max(72)
+/** Anyone can read a mailinator.com inbox (the demo brokers use it), so an emailed code proves nothing: no password reset. */
+export const canResetByEmail = (email: string) => !/[@.]mailinator\.com$/i.test(email.trim())
 export const ForgotPassword = z.object({ email: z.email().max(254) })
 // 8 digits, not 6: anyone can ask for a reset code and guess, a verify code needs a signed-in user
 export const ResetPassword = z.object({ email: z.email().max(254), code: z.string().trim().regex(/^[0-9]{8}$/, "Enter the 8-digit code"), password: newPassword })

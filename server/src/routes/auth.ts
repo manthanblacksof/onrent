@@ -4,7 +4,7 @@ import type { Session } from "@supabase/supabase-js"
 import { anonClient, prisma, supabase } from "../db.ts"
 import { sendEmail } from "../email.ts"
 import { auth, authLimiter, HttpError, passwordLimiter } from "../middleware.ts"
-import { ChangePassword, ForgotPassword, Login, ProfileUpdate, Refresh, ResetPassword, Signup, VerifyCode } from "../schemas.ts"
+import { canResetByEmail, ChangePassword, ForgotPassword, Login, ProfileUpdate, Refresh, ResetPassword, Signup, VerifyCode } from "../schemas.ts"
 import { broker } from "../serialize.ts"
 
 export const authRoutes = Router()
@@ -106,7 +106,7 @@ authRoutes.post("/verify-email", auth, async (req, res) => {
 // ---- Passwords ----
 // Case-insensitive like Supabase sign-in. Compared again in JS because "_" and "%" are wildcards in the database match.
 const accountFor = async (email: string) =>
-  (await prisma.profile.findMany({ where: { email: { equals: email, mode: "insensitive" }, isBlocked: false } })).find((p) => p.email.toLowerCase() === email.toLowerCase())
+  canResetByEmail(email) ? (await prisma.profile.findMany({ where: { email: { equals: email, mode: "insensitive" }, isBlocked: false } })).find((p) => p.email.toLowerCase() === email.toLowerCase()) : undefined
 
 async function setPassword(id: string, password: string) {
   const { error } = await supabase.auth.admin.updateUserById(id, { password })

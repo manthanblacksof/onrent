@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { AdminUserUpdate, InquiryInput, latestPerBroker, ListingInput, Search, tsQuery } from "./schemas.ts"
+import { AdminUserUpdate, canResetByEmail, InquiryInput, latestPerBroker, ListingInput, Search, tsQuery } from "./schemas.ts"
 
 test("search query parsing", () => {
   const s = Search.parse({ q: "", bhk: "4", min: "", amenity: "Gym", bbox: "72.8,18.9,73,19.2", page: "2" })
@@ -29,6 +29,13 @@ test("admin user update takes only the two switches", () => {
   assert.deepEqual(AdminUserUpdate.parse({ emailVerified: true, role: "ADMIN" }), { emailVerified: true })
   assert.throws(() => AdminUserUpdate.parse({}))
   assert.throws(() => AdminUserUpdate.parse({ emailVerified: "yes" }))
+})
+
+test("public inboxes can't reset a password by email", () => {
+  assert.equal(canResetByEmail("onrent-rahul.mehta@mailinator.com"), false)
+  assert.equal(canResetByEmail("X@MAILINATOR.COM"), false)
+  assert.equal(canResetByEmail("broker@gmail.com"), true)
+  assert.equal(canResetByEmail("a@notmailinator.com"), true)
 })
 
 test("inquiry needs a target", () => {
