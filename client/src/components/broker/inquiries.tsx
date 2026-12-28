@@ -111,7 +111,7 @@ export function NotificationBell({ inquiries, unread }: { inquiries: Inquiry[]; 
           </span>
         )}
       </SheetTrigger>
-      <SheetContent className="w-full gap-0 sm:max-w-md">
+      <SheetContent className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-md">
         <SheetHeader className="border-b">
           <SheetTitle>Notifications</SheetTitle>
           <SheetDescription>{unread ? `${unread} new enquir${unread === 1 ? "y" : "ies"}` : "You're all caught up"}</SheetDescription>
@@ -123,14 +123,14 @@ export function NotificationBell({ inquiries, unread }: { inquiries: Inquiry[]; 
               className={cn(
                 "flex items-start gap-3 border-l-4 border-l-transparent px-4 py-3 text-sm",
                 TOP4[n],
-                !i.isRead && "bg-green-50 dark:bg-green-500/10" // unread
+                !i.isRead && "bg-primary/5" // unread
               )}
             >
               <span className="avatar grid size-8 shrink-0 place-items-center rounded-full bg-primary/10 text-xs font-semibold text-primary">{i.name[0]}</span>
               <div className="min-w-0 flex-1">
                 <p>
                   <span className="font-medium">{i.name}</span> tried to contact you
-                  {!i.isRead && <span className="ml-2 rounded-full bg-green-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">New</span>}
+                  {!i.isRead && <span className="ml-2 rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-semibold text-primary-foreground">New</span>}
                 </p>
                 <a href={`tel:${i.phone.replace(/[^\d+]/g, "")}`} className="font-medium text-primary hover:underline">
                   {i.phone}

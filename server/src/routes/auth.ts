@@ -3,8 +3,8 @@ import { Router } from "express"
 import type { Session } from "@supabase/supabase-js"
 import { anonClient, prisma, supabase } from "../db.ts"
 import { sendEmail } from "../email.ts"
-import { auth, authLimiter, HttpError } from "../middleware.ts"
-import { Login, ProfileUpdate, Refresh, Signup, VerifyCode } from "../schemas.ts"
+import { auth, authLimiter, HttpError, passwordLimiter } from "../middleware.ts"
+import { ChangePassword, ForgotPassword, Login, ProfileUpdate, Refresh, ResetPassword, Signup, VerifyCode } from "../schemas.ts"
 import { broker } from "../serialize.ts"
 
 export const authRoutes = Router()
@@ -53,21 +53,39 @@ authRoutes.get("/me", auth, (req, res) => {
   res.json(broker(req.user!))
 })
 
-// ---- Email verification (OTP) ----
-// Limits are per user, not per IP: these calls arrive from the Next server, so every visitor shares one IP.
+// ---- Emailed codes (OTP): verify email, reset password ----
+// Limits are per account, not per IP: verify calls arrive from the Next server, so every visitor shares one IP.
 const OTP_TTL = 10 * 60_000
 const OTP_COOLDOWN = 60_000
 const OTP_MAX_ATTEMPTS = 5
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex")
 
+/** Saves a new code (one per account, replacing the last) and returns it; null within the cooldown. */
+async function newCode(profileId: string, digits: number) {
+  const last = await prisma.emailOtp.findUnique({ where: { profileId } })
+  if (last && Date.now() - last.createdAt.getTime() < OTP_COOLDOWN) return null
+  const code = String(randomInt(0, 10 ** digits)).padStart(digits, "0")
+  const row = { codeHash: sha256(code), attempts: 0, expiresAt: new Date(Date.now() + OTP_TTL), createdAt: new Date() }
+  await prisma.emailOtp.upsert({ where: { profileId }, create: { profileId, ...row }, update: row })
+  return code
+}
+
+/** Counts the try first, in one statement, so parallel guesses can't get past OTP_MAX_ATTEMPTS. */
+async function checkCode(profileId: string, code: string): Promise<"ok" | "wrong" | "expired"> {
+  const open = await prisma.emailOtp.updateMany({
+    where: { profileId, expiresAt: { gt: new Date() }, attempts: { lt: OTP_MAX_ATTEMPTS } },
+    data: { attempts: { increment: 1 } },
+  })
+  const otp = open.count ? await prisma.emailOtp.findUnique({ where: { profileId } }) : null
+  if (!otp) return "expired"
+  return timingSafeEqual(Buffer.from(sha256(code)), Buffer.from(otp.codeHash)) ? "ok" : "wrong"
+}
+
 authRoutes.post("/verify-email/send", auth, async (req, res) => {
   const me = req.user!
   if (me.emailVerified) throw new HttpError(409, "Email already verified")
-  const last = await prisma.emailOtp.findUnique({ where: { profileId: me.id } })
-  if (last && Date.now() - last.createdAt.getTime() < OTP_COOLDOWN) throw new HttpError(429, "Wait a minute before asking for a new code")
-  const code = String(randomInt(0, 1_000_000)).padStart(6, "0")
-  const row = { codeHash: sha256(code), attempts: 0, expiresAt: new Date(Date.now() + OTP_TTL), createdAt: new Date() }
-  await prisma.emailOtp.upsert({ where: { profileId: me.id }, create: { profileId: me.id, ...row }, update: row })
+  const code = await newCode(me.id, 6)
+  if (!code) throw new HttpError(429, "Wait a minute before asking for a new code")
   await sendEmail(me.email, "Your OnRent verification code", `Your OnRent verification code is ${code}\n\nIt expires in 10 minutes. If you didn't ask for it, ignore this email.`)
   res.status(204).end()
 })
@@ -76,18 +94,56 @@ authRoutes.post("/verify-email", auth, async (req, res) => {
   const { code } = VerifyCode.parse(req.body)
   const me = req.user!
   if (me.emailVerified) return void res.json(broker(me))
-  const otp = await prisma.emailOtp.findUnique({ where: { profileId: me.id } })
-  if (!otp || otp.expiresAt < new Date() || otp.attempts >= OTP_MAX_ATTEMPTS) throw new HttpError(400, "Code expired, send a new one")
-  const a = Buffer.from(sha256(code)), b = Buffer.from(otp.codeHash)
-  if (!timingSafeEqual(a, b)) {
-    await prisma.emailOtp.update({ where: { profileId: me.id }, data: { attempts: { increment: 1 } } })
-    throw new HttpError(400, "Wrong code")
-  }
+  const result = await checkCode(me.id, code)
+  if (result !== "ok") throw new HttpError(400, result === "wrong" ? "Wrong code" : "Code expired, send a new one")
   const [profile] = await prisma.$transaction([
     prisma.profile.update({ where: { id: me.id }, data: { emailVerified: true } }),
-    prisma.emailOtp.delete({ where: { profileId: me.id } }),
+    prisma.emailOtp.deleteMany({ where: { profileId: me.id } }),
   ])
   res.json(broker(profile))
+})
+
+// ---- Passwords ----
+// Case-insensitive like Supabase sign-in. Compared again in JS because "_" and "%" are wildcards in the database match.
+const accountFor = async (email: string) =>
+  (await prisma.profile.findMany({ where: { email: { equals: email, mode: "insensitive" }, isBlocked: false } })).find((p) => p.email.toLowerCase() === email.toLowerCase())
+
+async function setPassword(id: string, password: string) {
+  const { error } = await supabase.auth.admin.updateUserById(id, { password })
+  if (error) throw new HttpError(400, error.message)
+}
+
+// Always 204, sent before the lookup, so neither the answer nor its timing tells whether the email has an account.
+authRoutes.post("/forgot-password", authLimiter, (req, res) => {
+  const { email } = ForgotPassword.parse(req.body)
+  res.status(204).end()
+  void (async () => {
+    const p = await accountFor(email)
+    const code = p && (await newCode(p.id, 8))
+    if (code) await sendEmail(p.email, "Reset your OnRent password", `Your code to set a new OnRent password is ${code}\n\nIt expires in 10 minutes. If you didn't ask for it, ignore this email: your password stays the same.`)
+  })().catch((e) => console.error("forgot-password:", e))
+})
+
+authRoutes.post("/reset-password", authLimiter, async (req, res) => {
+  const { email, code, password } = ResetPassword.parse(req.body)
+  const p = await accountFor(email)
+  // one message for every failure, for the same reason as above
+  if (!p || (await checkCode(p.id, code)) !== "ok") throw new HttpError(400, "Wrong or expired code")
+  await setPassword(p.id, password)
+  await prisma.emailOtp.deleteMany({ where: { profileId: p.id } })
+  const { data, error } = await anonClient().auth.signInWithPassword({ email: p.email, password })
+  if (error) throw new HttpError(400, "Password changed. Sign in with the new one.")
+  await supabase.auth.admin.signOut(data.session.access_token, "others")
+  res.json({ session: tokens(data.session) })
+})
+
+authRoutes.post("/change-password", auth, passwordLimiter, async (req, res) => {
+  const { current, password } = ChangePassword.parse(req.body)
+  const { error } = await anonClient().auth.signInWithPassword({ email: req.user!.email, password: current })
+  if (error) throw new HttpError(400, error.code === "invalid_credentials" ? "Current password is wrong" : error.message) // not 401: that means a dead session
+  await setPassword(req.user!.id, password)
+  await supabase.auth.admin.signOut(req.token!, "others") // also ends the session the check above opened
+  res.status(204).end()
 })
 
 authRoutes.patch("/me", auth, async (req, res) => {

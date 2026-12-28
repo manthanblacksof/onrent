@@ -16,7 +16,7 @@ export async function proxy(req: NextRequest) {
   }
 
   const signedIn = req.cookies.has(ACCESS)
-  const authPage = /^\/broker\/(login|signup)/.test(path)
+  const authPage = /^\/broker\/(login|signup|forgot-password)/.test(path)
   const gated = /^\/(broker|admin)(\/|$)/.test(path) && !authPage && path !== "/broker/logout" // not /brokers/*
   const res =
     signedIn && authPage ? NextResponse.redirect(new URL("/broker", req.url))

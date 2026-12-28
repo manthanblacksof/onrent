@@ -10,24 +10,24 @@ import { CATEGORIES, type Category, type City } from "@/lib/catalog"
 
 export function HeroSearch({ cities }: { cities: City[] }) {
   const router = useRouter()
-  const [category, setCategory] = useState<Category>("SALE")
+  const [category, setCategory] = useState<Category | "ALL">("ALL")
 
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const f = new FormData(e.currentTarget)
-    const u = new URLSearchParams({ category })
+    const u = new URLSearchParams(category === "ALL" ? {} : { category })
     for (const k of ["state", "city", "q"]) {
       const v = f.get(k)?.toString().trim()
       if (v) u.set(k, v)
     }
-    router.push(`/properties?${u}`)
+    router.push(`/properties${u.size ? `?${u}` : ""}`)
   }
 
   return (
     <div className="w-full max-w-3xl rounded-xl bg-background p-2 shadow-float">
-      <Tabs value={category} onValueChange={(v) => setCategory(v as Category)} className="overflow-x-auto p-1">
+      <Tabs value={category} onValueChange={(v) => setCategory(v as typeof category)} className="overflow-x-auto p-1">
         <TabsList className="bg-transparent">
-          {CATEGORIES.map((c) => (
+          {[{ value: "ALL", label: "All" }, ...CATEGORIES].map((c) => (
             <TabsTrigger key={c.value} value={c.value} className="px-3 data-active:bg-primary data-active:text-primary-foreground">
               {c.label}
             </TabsTrigger>

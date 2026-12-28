@@ -1,12 +1,12 @@
 "use client"
 
-import { useTransition } from "react"
+import { useOptimistic, useTransition } from "react"
 import Link from "next/link"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Switch } from "@/components/ui/switch"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { setBlocked } from "@/lib/actions"
+import { updateUser } from "@/lib/actions"
 
 export type AdminUser = {
   id: string
@@ -15,6 +15,7 @@ export type AdminUser = {
   phone: string
   role: "BROKER" | "ADMIN"
   isBlocked: boolean
+  emailVerified: boolean
   createdAt: string
   _count: { listings: number; inquiries: number }
 }
@@ -28,10 +29,11 @@ export function UsersTable({ users, meId }: { users: AdminUser[]; meId: string }
         <TableHeader>
           <TableRow>
             <TableHead className="pl-4">User</TableHead>
-            <TableHead className="hidden md:table-cell">Phone</TableHead>
-            <TableHead className="hidden text-right md:table-cell">Listings</TableHead>
-            <TableHead className="hidden text-right md:table-cell">Enquiries</TableHead>
-            <TableHead className="hidden md:table-cell">Joined</TableHead>
+            <TableHead className="hidden lg:table-cell">Phone</TableHead>
+            <TableHead className="hidden text-right lg:table-cell">Listings</TableHead>
+            <TableHead className="hidden text-right lg:table-cell">Enquiries</TableHead>
+            <TableHead className="hidden pl-6 lg:table-cell">Joined</TableHead>
+            <TableHead>Verified</TableHead>
             <TableHead className="pr-4">Blocked</TableHead>
           </TableRow>
         </TableHeader>
@@ -41,7 +43,7 @@ export function UsersTable({ users, meId }: { users: AdminUser[]; meId: string }
           ))}
           {users.length === 0 && (
             <TableRow>
-              <TableCell colSpan={6} className="py-12 text-center text-muted-foreground">
+              <TableCell colSpan={7} className="py-12 text-center text-muted-foreground">
                 No users found.
               </TableCell>
             </TableRow>
@@ -52,12 +54,16 @@ export function UsersTable({ users, meId }: { users: AdminUser[]; meId: string }
   )
 }
 
-function Row({ u, self }: { u: AdminUser; self: boolean }) {
+function Row({ u: saved, self }: { u: AdminUser; self: boolean }) {
+  // switches flip at once and fall back if the save fails
+  const [u, change] = useOptimistic(saved, (user, c: Partial<AdminUser>) => ({ ...user, ...c }))
   const [pending, start] = useTransition()
-  const toggle = (on: boolean) =>
+  const locked = pending || u.role === "ADMIN" || self
+  const save = (c: Parameters<typeof updateUser>[1], done: string) =>
     start(async () => {
-      const r = await setBlocked(u.id, on)
-      if (r.ok) toast.success(on ? `${u.name} is blocked` : `${u.name} is unblocked`)
+      change(c)
+      const r = await updateUser(u.id, c)
+      if (r.ok) toast.success(`${u.name} is ${done}`)
       else toast.error(r.error)
     })
 
@@ -70,20 +76,28 @@ function Row({ u, self }: { u: AdminUser; self: boolean }) {
           </Link>
           {u.role === "ADMIN" && <Badge variant="secondary">Admin</Badge>}
         </div>
-        <p className="max-w-52 truncate text-xs text-muted-foreground sm:max-w-none">{u.email}</p>
+        <p className="max-w-40 truncate text-xs text-muted-foreground sm:max-w-none">{u.email}</p>
         {/* phones: the hidden columns, condensed */}
-        <p className="text-xs text-muted-foreground md:hidden">
-          <a href={`tel:${u.phone.replace(/[^d+]/g, "")}`} className="hover:text-foreground">{u.phone}</a> · {u._count.listings} listings · {u._count.inquiries} enq.
+        <p className="max-w-40 text-xs whitespace-normal text-muted-foreground sm:max-w-none lg:hidden">
+          <a href={`tel:${u.phone.replace(/[^\d+]/g, "")}`} className="hover:text-foreground">{u.phone}</a> · {u._count.listings} listings · {u._count.inquiries} enq.
         </p>
       </TableCell>
-      <TableCell className="hidden text-sm md:table-cell">{u.phone}</TableCell>
-      <TableCell className="hidden text-right tabular-nums md:table-cell">{u._count.listings}</TableCell>
-      <TableCell className="hidden text-right tabular-nums md:table-cell">{u._count.inquiries}</TableCell>
-      <TableCell className="hidden text-sm text-muted-foreground md:table-cell" suppressHydrationWarning>
+      <TableCell className="hidden text-sm lg:table-cell">{u.phone}</TableCell>
+      <TableCell className="hidden text-right tabular-nums lg:table-cell">{u._count.listings}</TableCell>
+      <TableCell className="hidden text-right tabular-nums lg:table-cell">{u._count.inquiries}</TableCell>
+      <TableCell className="hidden pl-6 text-sm text-muted-foreground lg:table-cell" suppressHydrationWarning>
         {fmt.format(new Date(u.createdAt))}
       </TableCell>
+      <TableCell>
+        <Switch
+          checked={u.emailVerified}
+          disabled={locked}
+          onCheckedChange={(on) => save({ emailVerified: on }, on ? "verified" : "no longer verified")}
+          aria-label={`Verify ${u.name}`}
+        />
+      </TableCell>
       <TableCell className="pr-4">
-        <Switch checked={u.isBlocked} disabled={pending || u.role === "ADMIN" || self} onCheckedChange={toggle} aria-label={`Block ${u.name}`} />
+        <Switch checked={u.isBlocked} disabled={locked} onCheckedChange={(on) => save({ isBlocked: on }, on ? "blocked" : "unblocked")} aria-label={`Block ${u.name}`} />
       </TableCell>
     </TableRow>
   )

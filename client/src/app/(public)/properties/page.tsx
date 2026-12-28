@@ -3,8 +3,10 @@ import Link from "next/link"
 import { ChevronLeft, ChevronRight, SearchX } from "lucide-react"
 import { CurrentLocation } from "@/components/current-location"
 import { FilterBar } from "@/components/filter-bar"
+import { NearbyResults, RememberArea } from "@/components/nearby-results"
 import { PropertyCard } from "@/components/property-card"
 import { buttonVariants } from "@/components/ui/button"
+import { placeName } from "@/lib/geo"
 import { getCities, searchProperties } from "@/lib/server"
 import { cn } from "@/lib/utils"
 
@@ -43,10 +45,16 @@ async function Results({ searchParams }: Pick<PageProps<"/properties">, "searchP
     if (n > 1) u.set("page", String(n))
     return `/properties${u.size ? `?${u}` : ""}`
   }
-
+  // the searched area, for "nearby" suggestions when nothing matches
+  const city = one(sp.city)
+  const words = placeName(one(sp.q))
+  const place = words.toLowerCase().includes(city.toLowerCase()) ? words : `${words} ${city}`.trim()
+  const otherFilters = new URLSearchParams(query)
+  for (const k of ["q", "state", "city", "page", "pageSize"]) otherFilters.delete(k)
 
   return (
     <div className="mt-6 space-y-6">
+      {place && <RememberArea place={place} />}
       {/* key: fresh defaults whenever the URL changes (Clear, header links) */}
       <FilterBar key={JSON.stringify(sp)} sp={Object.fromEntries(Object.entries(sp).map(([k, v]) => [k, many(v)]))} cities={cities} />
 
@@ -68,11 +76,14 @@ async function Results({ searchParams }: Pick<PageProps<"/properties">, "searchP
             ))}
           </div>
         ) : (
+          <>
           <div className="surface flex flex-col items-center gap-3 p-12 text-center">
             <SearchX className="size-8 text-muted-foreground" />
             <p className="font-medium">No properties match these filters</p>
             <Link href="/properties" className={buttonVariants({ variant: "outline" })}>Clear filters</Link>
           </div>
+          {place && !one(sp.bbox) && <NearbyResults key={query} place={place} filters={otherFilters.toString()} />}
+          </>
         )}
 
         {pages > 1 && (

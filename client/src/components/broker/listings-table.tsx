@@ -61,11 +61,11 @@ export function ListingsTable({ initial }: { initial: Property[] }) {
           <TableHeader>
             <TableRow>
               <TableHead className="pl-4">Property</TableHead>
-              <TableHead className="hidden md:table-cell">Type</TableHead>
-              <TableHead className="hidden md:table-cell">Price</TableHead>
-              <TableHead className="hidden md:table-cell">Status</TableHead>
-              <TableHead className="hidden text-right md:table-cell">Enquiries</TableHead>
-              <TableHead>Live</TableHead>
+              <TableHead className="hidden lg:table-cell">Type</TableHead>
+              <TableHead className="hidden lg:table-cell">Price</TableHead>
+              <TableHead className="hidden lg:table-cell">Status</TableHead>
+              <TableHead className="hidden text-right lg:table-cell">Enquiries</TableHead>
+              <TableHead className="lg:pl-6">Live</TableHead>
               <TableHead />
             </TableRow>
           </TableHeader>
@@ -87,20 +87,20 @@ export function ListingsTable({ initial }: { initial: Property[] }) {
                         {p.locality}, {p.city}
                       </p>
                       {/* phones: the hidden columns, condensed */}
-                      <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground md:hidden">
+                      <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground lg:hidden">
                         <span className="font-medium text-foreground">{formatPrice(p.price)}</span> {categoryLabel(p.category)} · {p.inquiryCount} enq.
                         <StatusBadge status={p.status} />
                       </p>
                     </div>
                   </div>
                 </TableCell>
-                <TableCell className="hidden text-sm md:table-cell">{categoryLabel(p.category)}</TableCell>
-                <TableCell className="hidden font-medium md:table-cell">{formatPrice(p.price)}</TableCell>
-                <TableCell className="hidden md:table-cell">
+                <TableCell className="hidden text-sm lg:table-cell">{categoryLabel(p.category)}</TableCell>
+                <TableCell className="hidden font-medium lg:table-cell">{formatPrice(p.price)}</TableCell>
+                <TableCell className="hidden lg:table-cell">
                   <StatusBadge status={p.status} />
                 </TableCell>
-                <TableCell className="hidden text-right tabular-nums md:table-cell">{p.inquiryCount}</TableCell>
-                <TableCell>
+                <TableCell className="hidden text-right tabular-nums lg:table-cell">{p.inquiryCount}</TableCell>
+                <TableCell className="lg:pl-6">
                   <Switch
                     checked={p.status === "ACTIVE"}
                     onCheckedChange={(on) => toggle(p, on)}

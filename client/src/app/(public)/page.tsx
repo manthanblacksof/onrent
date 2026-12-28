@@ -58,7 +58,7 @@ export default async function HomePage() {
       {/* Featured */}
       {featured.length > 0 && <section className="mx-auto max-w-7xl px-4 pb-16">
         <SectionHeading title="Fresh listings" subtitle="Hand-picked properties added this week" href="/properties" />
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-4">
           {featured.map((p) => (
             <PropertyCard key={p.id} p={p} />
           ))}
@@ -69,7 +69,7 @@ export default async function HomePage() {
       {cities.length > 0 && <section className="bg-muted/40 py-16">
         <div className="mx-auto max-w-7xl px-4">
           <SectionHeading title="Explore by city" subtitle="Popular markets across India" />
-          <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-6">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-6">
             {cities.slice(0, 6).map((c) => (
               <Link
                 key={c.name}
@@ -97,9 +97,9 @@ export default async function HomePage() {
       {/* Top brokers */}
       {brokers.length > 0 && <section className="mx-auto max-w-7xl px-4 pt-16">
         <SectionHeading title="Top brokers" subtitle="Trusted experts with the most listings" />
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-4">
           {brokers.map((b) => (
-            <div key={b.id} className="surface flex flex-col items-center p-6 text-center">
+            <div key={b.id} className="surface flex flex-col items-center p-3 text-center sm:p-6">
               <div className="relative grid size-20 place-items-center overflow-hidden rounded-full bg-primary/10 text-xl font-semibold text-primary">
                 {b.avatarUrl ? <Image src={b.avatarUrl} alt={b.name} fill sizes="80px" className="object-cover" /> : initials(b.name)}
               </div>
@@ -109,8 +109,8 @@ export default async function HomePage() {
                 </Link>
                 {b.emailVerified && <BadgeCheck className="size-4 fill-blue-500 text-white" aria-label="Verified" />}
               </h3>
-              <p className="text-sm text-muted-foreground">{[b.agency, b.city].filter(Boolean).join(" · ") || "Broker"}</p>
-              <dl className="mt-4 grid w-full grid-cols-3 border-t pt-4 text-sm">
+              <p className="mb-4 flex-1 text-xs text-muted-foreground sm:text-sm">{[b.agency, b.city].filter(Boolean).join(" · ") || "Broker"}</p>
+              <dl className="grid w-full grid-cols-3 border-t pt-4 text-xs sm:text-sm">
                 {[
                   { label: "Rating", value: b.rating ? <span className="inline-flex items-center gap-0.5">{b.rating.toFixed(1)} <Star className="size-3.5 fill-amber-400 text-amber-400" /></span> : "New" },
                   { label: "Listings", value: b.listings },
@@ -122,7 +122,7 @@ export default async function HomePage() {
                   </div>
                 ))}
               </dl>
-              <div className="mt-5 grid w-full gap-2">
+              <div className="mt-4 grid w-full gap-2 sm:mt-5">
                 <Link href={`/brokers/${b.id}`} className={buttonVariants({ variant: "outline" })}>
                   View profile <ArrowRight />
                 </Link>
@@ -174,13 +174,13 @@ export default async function HomePage() {
 
 function SectionHeading({ title, subtitle, href }: { title: string; subtitle: string; href?: string }) {
   return (
-    <div className="mb-6 flex items-end justify-between">
+    <div className="mb-6 flex items-end justify-between gap-4">
       <div>
         <h2 className="text-2xl font-semibold tracking-tight">{title}</h2>
         <p className="text-muted-foreground">{subtitle}</p>
       </div>
       {href && (
-        <Link href={href} className="flex items-center gap-1 text-sm font-medium text-primary hover:underline">
+        <Link href={href} className="flex shrink-0 items-center gap-1 text-sm font-medium text-primary hover:underline">
           View all <ArrowRight className="size-4" />
         </Link>
       )}

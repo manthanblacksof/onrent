@@ -1,5 +1,4 @@
 import { Suspense } from "react"
-import Image from "next/image"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import {
@@ -18,10 +17,11 @@ import {
 } from "lucide-react"
 import { EnquiryForm } from "@/components/enquiry-form"
 import { Badge } from "@/components/ui/badge"
+import { PhotoCarousel } from "@/components/photo-carousel"
 import { ViewPing } from "@/components/view-ping"
 import { categoryLabel, furnishingLabel, initials, isMonthly, typeLabel } from "@/lib/catalog"
 import { getProperty } from "@/lib/server"
-import { cn, formatPrice } from "@/lib/utils"
+import { formatPrice } from "@/lib/utils"
 
 export default function PropertyPage({ params }: PageProps<"/properties/[id]">) {
   return (
@@ -35,7 +35,6 @@ async function Property({ params }: Pick<PageProps<"/properties/[id]">, "params"
   const p = await getProperty((await params).id)
   if (!p) notFound()
 
-  const gallery = p.images // phones swipe through all; sm+ grid shows the first 5
   const d = 0.01
   const mapSrc = `https://www.openstreetmap.org/export/embed.html?bbox=${p.longitude - d},${p.latitude - d},${p.longitude + d},${p.latitude + d}&layer=mapnik&marker=${p.latitude},${p.longitude}`
 
@@ -52,35 +51,7 @@ async function Property({ params }: Pick<PageProps<"/properties/[id]">, "params"
   return (
     <div className="mx-auto max-w-7xl px-4 py-8">
       <ViewPing id={p.id} />
-      {/* Gallery: swipeable scroll-snap carousel on phones; one hero + 4 tiles from sm up */}
-      <div
-        className="flex h-72 snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain rounded-xl [scrollbar-width:none] sm:grid sm:h-[440px] sm:grid-cols-4 sm:grid-rows-2 sm:overflow-hidden"
-        aria-label={`${gallery.length} photos`}
-      >
-        {gallery.map((g, i) => (
-          <div
-            key={g.path}
-            className={cn(
-              "relative w-full shrink-0 snap-center overflow-hidden bg-muted max-sm:rounded-xl",
-              i === 0 ? "sm:col-span-2 sm:row-span-2" : i > 4 && "sm:hidden"
-            )}
-          >
-            <Image
-              src={g.url}
-              alt={i === 0 ? p.title : `${p.title}, photo ${i + 1}`}
-              fill
-              priority={i === 0}
-              sizes={i === 0 ? "(min-width: 640px) 50vw, 100vw" : "(min-width: 640px) 25vw, 100vw"}
-              className="object-cover transition duration-500 hover:scale-105"
-            />
-            {gallery.length > 1 && (
-              <span className="absolute right-3 bottom-3 rounded-full bg-scrim/60 px-2 py-0.5 text-xs font-medium text-on-scrim sm:hidden">
-                {i + 1} / {gallery.length}
-              </span>
-            )}
-          </div>
-        ))}
-      </div>
+      <PhotoCarousel photos={p.images} title={p.title} />
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_380px]">
         <div className="min-w-0 space-y-8">

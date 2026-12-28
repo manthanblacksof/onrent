@@ -75,8 +75,8 @@ export function VerifyEmailCard({ email, verified }: { email: string; verified: 
               <Button type="button" variant="ghost" disabled={pending} onClick={send}>Resend code</Button>
             </form>
           ) : (
-            <Button onClick={send} disabled={pending}>
-              <MailCheck /> {pending ? "Sending…" : `Send code to ${email}`}
+            <Button onClick={send} disabled={pending} className="max-w-full">
+              <MailCheck /> <span className="truncate">{pending ? "Sending…" : `Send code to ${email}`}</span>
             </Button>
           )}
         </CardContent>

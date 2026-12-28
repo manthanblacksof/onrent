@@ -1,6 +1,6 @@
 "use client"
 
-import { useTransition } from "react"
+import { useId, useTransition } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
@@ -38,18 +38,23 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
     <form onSubmit={onSubmit} className="space-y-4">
       {signup && (
         <>
-          <Field id="name" label="Full name" placeholder="Rahul Mehta" autoComplete="name" />
-          <Field id="phone" label="Phone (kept private)" type="tel" placeholder="+91 98765 43210" autoComplete="tel" />
+          <Field name="name" label="Full name" placeholder="Rahul Mehta" autoComplete="name" />
+          <Field name="phone" label="Phone (kept private)" type="tel" placeholder="+91 98765 43210" autoComplete="tel" />
         </>
       )}
-      <Field id="email" label="Email" type="email" placeholder="you@example.com" autoComplete="email" />
+      <Field name="email" label="Email" type="email" placeholder="you@example.com" autoComplete="email" />
       <Field
-        id="password"
+        name="password"
         label="Password"
         type="password"
         minLength={8}
         autoComplete={signup ? "new-password" : "current-password"}
       />
+      {!signup && (
+        <Link href="/broker/forgot-password" className="block w-fit text-sm font-medium text-primary hover:underline">
+          Forgot password?
+        </Link>
+      )}
       <Button type="submit" className="h-10 w-full" disabled={pending}>
         {pending ? "Please wait…" : signup ? "Create account" : "Sign in"}
       </Button>
@@ -63,11 +68,12 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   )
 }
 
-function Field({ id, label, ...props }: { id: string; label: string } & React.ComponentProps<"input">) {
+export function Field({ name, label, ...props }: { name: string; label: string } & React.ComponentProps<"input">) {
+  const id = useId() // unique: Next keeps the previous page (login, signup…) hidden in the DOM with the same field names
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id}>{label}</Label>
-      <Input id={id} name={id} required className="h-10" {...props} />
+      <Input id={id} name={name} required className="h-10" {...props} />
     </div>
   )
 }

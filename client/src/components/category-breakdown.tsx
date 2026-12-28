@@ -20,11 +20,11 @@ export function CategoryBreakdown({ counts, className }: { counts: CategoryCount
         const n = counts[value] ?? 0
         return (
           <div key={value} className="rounded-lg border bg-background p-3">
-            <div className="flex items-center gap-2">
-              <span className={cn("grid size-8 place-items-center rounded-md", tint)}>
+            <div className="flex min-h-9 items-center gap-2">
+              <span className={cn("grid size-8 shrink-0 place-items-center rounded-md", tint)}>
                 <Icon className="size-4" />
               </span>
-              <span className="text-sm text-muted-foreground">{label}</span>
+              <span className="text-sm leading-tight text-muted-foreground">{label}</span>
             </div>
             <p className="mt-2 text-2xl font-semibold tabular-nums">{n.toLocaleString("en-IN")}</p>
             <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted">

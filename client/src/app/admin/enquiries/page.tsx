@@ -36,9 +36,9 @@ async function Enquiries({ searchParams }: Pick<PageProps<"/admin/enquiries">, "
           <TableHeader>
             <TableRow>
               <TableHead className="pl-4">Customer</TableHead>
-              <TableHead className="hidden md:table-cell">Enquired about</TableHead>
+              <TableHead className="hidden lg:table-cell">Enquired about</TableHead>
               <TableHead className="hidden lg:table-cell">Message</TableHead>
-              <TableHead className="hidden pr-4 md:table-cell">Received</TableHead>
+              <TableHead className="hidden pr-4 lg:table-cell">Received</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -53,7 +53,7 @@ async function Enquiries({ searchParams }: Pick<PageProps<"/admin/enquiries">, "
                     <Mail className="size-3" /> {i.email}
                   </a>
                   {/* phones: the hidden columns, condensed */}
-                  <div className="mt-2 space-y-0.5 text-xs whitespace-normal text-muted-foreground md:hidden">
+                  <div className="mt-2 space-y-0.5 text-xs whitespace-normal text-muted-foreground lg:hidden">
                     <p>
                       <span className="text-foreground">{i.property ? i.property.title : "Broker profile"}</span> · {i.broker.name}
                     </p>
@@ -61,7 +61,7 @@ async function Enquiries({ searchParams }: Pick<PageProps<"/admin/enquiries">, "
                     <p suppressHydrationWarning>{fmt.format(new Date(i.createdAt))}</p>
                   </div>
                 </TableCell>
-                <TableCell className="hidden max-w-64 align-top md:table-cell">
+                <TableCell className="hidden max-w-64 align-top lg:table-cell">
                   <p className="truncate text-sm">
                     {i.property ? <Link href={`/properties/${i.property.id}`} target="_blank" className="hover:underline">{i.property.title}</Link> : "Broker profile"}
                   </p>
@@ -72,7 +72,7 @@ async function Enquiries({ searchParams }: Pick<PageProps<"/admin/enquiries">, "
                 <TableCell className="hidden max-w-80 align-top lg:table-cell">
                   <p className="line-clamp-2 text-sm whitespace-normal text-muted-foreground">{i.message || "—"}</p>
                 </TableCell>
-                <TableCell className="hidden pr-4 align-top text-sm text-muted-foreground md:table-cell" suppressHydrationWarning>
+                <TableCell className="hidden pr-4 align-top text-sm text-muted-foreground lg:table-cell" suppressHydrationWarning>
                   {fmt.format(new Date(i.createdAt))}
                 </TableCell>
               </TableRow>

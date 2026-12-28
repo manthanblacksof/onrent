@@ -78,7 +78,7 @@ async function Brokers({ searchParams }: Pick<PageProps<"/admin">, "searchParams
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold">Brokers</h2>
-          <p className="text-sm text-muted-foreground">Contacts and activity. Blocking signs a broker out and hides all their listings.</p>
+          <p className="text-sm text-muted-foreground">Verified brokers get the blue tick and can post listings. Blocking signs a broker out and hides all their listings.</p>
         </div>
         <Form action="/admin" className="relative w-full max-w-xs">
           <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />

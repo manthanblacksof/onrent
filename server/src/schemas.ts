@@ -19,6 +19,11 @@ export const Page = z.object({ page: opt(int(1, 10_000)).default(1), pageSize: o
 export const Signup = z.object({ name: str(80), phone, email: z.email().max(254), password: z.string().min(8).max(72) })
 export const Login = z.object({ email: z.email(), password: z.string().min(1).max(72) })
 export const Refresh = z.object({ refresh_token: z.string().min(1) })
+const newPassword = z.string().min(8).max(72)
+export const ForgotPassword = z.object({ email: z.email().max(254) })
+// 8 digits, not 6: anyone can ask for a reset code and guess, a verify code needs a signed-in user
+export const ResetPassword = z.object({ email: z.email().max(254), code: z.string().trim().regex(/^[0-9]{8}$/, "Enter the 8-digit code"), password: newPassword })
+export const ChangePassword = z.object({ current: z.string().min(1).max(72), password: newPassword })
 export const VerifyCode = z.object({ code: z.string().trim().regex(/^[0-9]{6}$/, "Enter the 6-digit code") })
 
 export const ProfileUpdate = z
@@ -44,6 +49,7 @@ export const Search = Page.extend({
   max: opt(z.coerce.number().min(0)),
   amenity: many(z.enum(AMENITIES)),
   owner: opt(z.uuid()),
+  perBroker: opt(int(1, 20)), // keep only each broker's latest N matches
   ids: z.preprocess((v) => (v === undefined ? [] : Array.isArray(v) ? v : [v]), z.array(z.string().max(50)).max(100)), // shortlist
   // map view: minLng,minLat,maxLng,maxLat
   bbox: opt(
@@ -98,11 +104,29 @@ export const InquiryList = Page.extend({ unread: opt(z.enum(["true", "false"])).
 export const ReviewInput = z.object({ name: str(80), rating: int(1, 5), comment: opt(z.string().trim().max(1000)) })
 export const AdminListings = Page.extend({ q: opt(z.string().trim().max(100)) })
 export const AdminUsers = Page.extend({ q: opt(z.string().trim().max(100)) })
-export const Block = z.object({ isBlocked: z.boolean() })
+export const AdminUserUpdate = z
+  .object({ isBlocked: z.boolean(), emailVerified: z.boolean() })
+  .partial()
+  .refine((v) => Object.values(v).some((x) => x !== undefined), "Nothing to change")
 
-// Prefix match on every word ("band" finds Bandra) against the generated tsvector.
+// Words that say nothing about the listing itself: "property in baner" must search for "baner" only.
+const FILLER = new Set("a an the in at on of for to and with near nearby around me my location area locality property properties listing listings sale rent rental buy".split(" "))
+
+// Prefix match on every other word ("band" finds Bandra) against the generated tsvector.
 // ponytail: FTS ids capped at 1000 then filtered by Prisma; move the whole search to one raw query if results outgrow it
 export function tsQuery(q: string) {
-  const words = q.toLowerCase().match(/[\p{L}\p{N}]+/gu)?.slice(0, 8)
-  return words ? words.map((w) => `${w}:*`).join(" & ") : null
+  const words = q.toLowerCase().match(/[\p{L}\p{N}]+/gu)?.filter((w) => !FILLER.has(w)).slice(0, 8)
+  return words?.length ? words.map((w) => `${w}:*`).join(" & ") : null
+}
+
+/** Ids of the first n rows of each broker; pass rows newest first. */
+export function latestPerBroker(rows: { id: string; ownerId: string }[], n: number) {
+  const count = new Map<string, number>()
+  return rows
+    .filter((r) => {
+      const c = (count.get(r.ownerId) ?? 0) + 1
+      count.set(r.ownerId, c)
+      return c <= n
+    })
+    .map((r) => r.id)
 }

@@ -4,7 +4,7 @@ import { prisma } from "../db.ts"
 import type { Prisma } from "../generated/prisma/client.ts"
 import { sendEmail } from "../email.ts"
 import { HttpError, inquiryLimiter, reviewLimiter, viewLimiter } from "../middleware.ts"
-import { Id, InquiryInput, ReviewInput, Search, tsQuery } from "../schemas.ts"
+import { Id, InquiryInput, latestPerBroker, ReviewInput, Search, tsQuery } from "../schemas.ts"
 import { broker, page, property, propertyInclude, skipTake } from "../serialize.ts"
 
 export const publicRoutes = Router()
@@ -30,7 +30,7 @@ async function search(s: z.infer<typeof Search>) {
   const ids = tsq
     ? (await prisma.$queryRaw<{ id: string }[]>`SELECT id FROM "Property" WHERE status = 'ACTIVE' AND "searchVector" @@ to_tsquery('simple', ${tsq}) LIMIT 1000`).map((r) => r.id)
     : undefined
-  const where: Prisma.PropertyWhereInput = {
+  let where: Prisma.PropertyWhereInput = {
     ...live,
     AND: [ids, s.ids.length ? s.ids : undefined].filter((x) => x !== undefined).map((x) => ({ id: { in: x } })), // FTS hits and/or shortlist
     category: s.category,
@@ -43,6 +43,11 @@ async function search(s: z.infer<typeof Search>) {
     price: { gte: s.min, lte: s.max },
     amenities: s.amenity.length ? { hasEvery: s.amenity } : undefined,
     ...(s.bbox && { longitude: { gte: s.bbox[0], lte: s.bbox[2] }, latitude: { gte: s.bbox[1], lte: s.bbox[3] } }),
+  }
+  if (s.perBroker) {
+    // ponytail: looks at the 1000 newest matches; use a SQL window function if one area outgrows that
+    const newest = await prisma.property.findMany({ where, select: { id: true, ownerId: true }, orderBy: [SORT.newest, { id: "asc" }], take: 1000 })
+    where = { ...live, id: { in: latestPerBroker(newest, s.perBroker) } }
   }
   const [total, rows] = await prisma.$transaction([
     prisma.property.count({ where }),

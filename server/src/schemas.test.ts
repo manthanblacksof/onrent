@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { InquiryInput, ListingInput, Search, tsQuery } from "./schemas.ts"
+import { AdminUserUpdate, InquiryInput, latestPerBroker, ListingInput, Search, tsQuery } from "./schemas.ts"
 
 test("search query parsing", () => {
   const s = Search.parse({ q: "", bhk: "4", min: "", amenity: "Gym", bbox: "72.8,18.9,73,19.2", page: "2" })
@@ -11,14 +11,24 @@ test("search query parsing", () => {
   assert.deepEqual(s.bbox, [72.8, 18.9, 73, 19.2])
   assert.equal(s.page, 2)
   assert.equal(s.sort, "newest")
+  assert.deepEqual(latestPerBroker([{ id: "1", ownerId: "a" }, { id: "2", ownerId: "a" }, { id: "3", ownerId: "b" }, { id: "4", ownerId: "a" }], 2), ["1", "2", "3"])
   assert.throws(() => Search.parse({ amenity: ["Gym", "Helipad"] }))
   assert.throws(() => Search.parse({ bbox: "1,2,3" }))
 })
 
 test("tsQuery strips operators and prefix-matches words", () => {
   assert.equal(tsQuery("Bandra West!"), "bandra:* & west:*")
-  assert.equal(tsQuery("a' | b & !c"), "a:* & b:* & c:*")
+  assert.equal(tsQuery("x' | b & !c"), "x:* & b:* & c:*")
   assert.equal(tsQuery("!!! ''"), null)
+  assert.equal(tsQuery("Kothrud Pune location"), "kothrud:* & pune:*")
+  assert.equal(tsQuery("property in Baner"), "baner:*")
+  assert.equal(tsQuery("near me"), null) // filler only: no text filter
+})
+
+test("admin user update takes only the two switches", () => {
+  assert.deepEqual(AdminUserUpdate.parse({ emailVerified: true, role: "ADMIN" }), { emailVerified: true })
+  assert.throws(() => AdminUserUpdate.parse({}))
+  assert.throws(() => AdminUserUpdate.parse({ emailVerified: "yes" }))
 })
 
 test("inquiry needs a target", () => {

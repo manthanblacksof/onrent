@@ -2,7 +2,7 @@ import { Router } from "express"
 import { prisma } from "../db.ts"
 import type { Prisma } from "../generated/prisma/client.ts"
 import { auth, HttpError, requireRole } from "../middleware.ts"
-import { AdminListings, AdminUsers, Block, Id, Page } from "../schemas.ts"
+import { AdminListings, AdminUsers, AdminUserUpdate, Id, Page } from "../schemas.ts"
 import { page, property, propertyInclude, skipTake } from "../serialize.ts"
 import { replaceListing } from "./broker.ts"
 
@@ -76,11 +76,12 @@ adminRoutes.get("/users", async (req, res) => {
 })
 
 // Blocking hides the user's listings from every public query (see `live` in routes/public.ts) and rejects their tokens.
+// emailVerified: approve a broker by hand (e.g. after a call); same flag as the emailed code, so they can post listings.
 adminRoutes.patch("/users/:id", async (req, res) => {
   const { id } = Id.parse(req.params)
-  const { isBlocked } = Block.parse(req.body)
+  const data = AdminUserUpdate.parse(req.body)
   const target = await prisma.profile.findUnique({ where: { id }, select: { role: true } })
   if (!target) throw new HttpError(404, "User not found")
-  if (target.role === "ADMIN") throw new HttpError(400, "Admins can't be blocked")
-  res.json(await prisma.profile.update({ where: { id }, data: { isBlocked }, select: { id: true, isBlocked: true } }))
+  if (target.role === "ADMIN") throw new HttpError(400, "Admins can't be changed here")
+  res.json(await prisma.profile.update({ where: { id }, data, select: { id: true, isBlocked: true, emailVerified: true } }))
 })

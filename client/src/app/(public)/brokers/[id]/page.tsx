@@ -44,10 +44,10 @@ async function Profile({ params }: Pick<PageProps<"/brokers/[id]">, "params">) {
             {[
               {
                 label: `${b.reviewCount} review${b.reviewCount === 1 ? "" : "s"}`,
-                value: b.rating ? <span className="flex items-center gap-2">{b.rating.toFixed(1)} <Stars value={b.rating} /></span> : "No ratings yet",
+                value: b.rating ? <span className="flex items-center gap-2">{b.rating.toFixed(1)} <Stars value={b.rating} /></span> : "New",
               },
-              { label: "Total listings", value: Object.values(b.byCategory).reduce((a, n) => a + (n ?? 0), 0) },
-              { label: "Years experience", value: b.experienceYears },
+              { label: "Listings", value: Object.values(b.byCategory).reduce((a, n) => a + (n ?? 0), 0) },
+              { label: "Years", value: b.experienceYears },
             ].map(({ label, value }) => (
               <div key={label} className="flex flex-col-reverse">
                 <dt className="text-muted-foreground">{label}</dt>
@@ -60,7 +60,7 @@ async function Profile({ params }: Pick<PageProps<"/brokers/[id]">, "params">) {
           <SheetTrigger render={<Button size="lg" className="px-5" />}>
             <MessageSquare /> Enquire now
           </SheetTrigger>
-          <SheetContent className="w-full sm:max-w-md">
+          <SheetContent className="data-[side=right]:w-full data-[side=right]:sm:max-w-md">
             <SheetHeader>
               <SheetTitle>Enquire with {b.name}</SheetTitle>
               <SheetDescription>{b.agency ?? b.name.split(" ")[0]} will call you back or email you their contact details.</SheetDescription>

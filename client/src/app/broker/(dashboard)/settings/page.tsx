@@ -1,4 +1,5 @@
 import { Suspense } from "react"
+import { ChangePasswordCard } from "@/components/broker/password-forms"
 import { ProfileForm } from "@/components/broker/profile-form"
 import { VerifyEmailCard } from "@/components/broker/verify-email"
 import { getMe } from "@/lib/server"
@@ -24,6 +25,7 @@ async function Form() {
       <div className="space-y-6">
         <VerifyEmailCard email={me.email} verified={me.emailVerified} />
         <ProfileForm me={me} />
+        <ChangePasswordCard />
       </div>
     )
   )

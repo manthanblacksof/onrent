@@ -45,6 +45,8 @@ export const requireRole =
 const limiter = (limit: number) =>
   rateLimit({ windowMs: 15 * 60_000, limit, standardHeaders: "draft-8", legacyHeaders: false, message: { error: "Too many requests, try again later" } })
 export const authLimiter = limiter(20)
+// per account, after auth(): these calls come from the Next server, so they all share one IP
+export const passwordLimiter = rateLimit({ windowMs: 15 * 60_000, limit: 10, standardHeaders: "draft-8", legacyHeaders: false, keyGenerator: (req) => req.user!.id, message: { error: "Too many tries, wait 15 minutes" } })
 export const inquiryLimiter = limiter(10)
 export const reviewLimiter = limiter(10)
 export const viewLimiter = limiter(300)

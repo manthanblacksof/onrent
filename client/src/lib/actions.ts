@@ -37,6 +37,10 @@ export async function logout() {
   redirect("/")
 }
 
+export async function changePassword(current: string, password: string) {
+  return run(() => authed<void>("/auth/change-password", { method: "POST", json: { current, password } }))
+}
+
 // ---- Listings ----
 // One photo per call keeps each request under the server-action body limit (next.config.ts).
 export async function uploadPhoto(form: FormData) {
@@ -111,10 +115,10 @@ export async function reviewPosted() {
 }
 
 // ---- Admin ----
-export async function setBlocked(id: string, isBlocked: boolean) {
+export async function updateUser(id: string, change: { isBlocked: boolean } | { emailVerified: boolean }) {
   return run(async () => {
-    await authed(`/admin/users/${id}`, { method: "PATCH", json: { isBlocked } })
-    updateTag("properties") // a blocked broker's listings leave public pages
+    await authed(`/admin/users/${id}`, { method: "PATCH", json: change })
+    updateTag("properties") // public pages: a blocked broker's listings go, the verified tick shows
     updateTag("dashboard")
     refresh()
   })

@@ -48,11 +48,11 @@ async function Listings({ searchParams }: Pick<PageProps<"/admin/listings">, "se
           <TableHeader>
             <TableRow>
               <TableHead className="pl-4">Property</TableHead>
-              <TableHead className="hidden md:table-cell">Broker</TableHead>
-              <TableHead className="hidden md:table-cell">Type</TableHead>
-              <TableHead className="hidden md:table-cell">Price</TableHead>
-              <TableHead className="hidden md:table-cell">Status</TableHead>
-              <TableHead className="hidden text-right md:table-cell">Enquiries</TableHead>
+              <TableHead className="hidden xl:table-cell">Broker</TableHead>
+              <TableHead className="hidden xl:table-cell">Type</TableHead>
+              <TableHead className="hidden xl:table-cell">Price</TableHead>
+              <TableHead className="hidden xl:table-cell">Status</TableHead>
+              <TableHead className="hidden text-right xl:table-cell">Enquiries</TableHead>
               <TableHead className="pr-4" />
             </TableRow>
           </TableHeader>
@@ -64,28 +64,28 @@ async function Listings({ searchParams }: Pick<PageProps<"/admin/listings">, "se
                     <Image src={p.images[0]?.url ?? ""} alt="" width={56} height={42} className="h-[42px] w-14 rounded-md object-cover" />
                     <div className="min-w-0">
                       <p className="max-w-40 truncate font-medium sm:max-w-64">{p.title}</p>
-                      <p className="text-xs text-muted-foreground">
+                      <p className="max-w-40 truncate text-xs text-muted-foreground sm:max-w-64">
                         {p.locality}, {p.city} · {p.images.length} photos
                       </p>
                       {/* phones: the hidden columns, condensed */}
-                      <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground md:hidden">
+                      <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground xl:hidden">
                         <span className="font-medium text-foreground">{formatPrice(p.price)}</span> {categoryLabel(p.category)} · {p.owner.name}
                         <StatusBadge status={p.status} />
                       </p>
                     </div>
                   </div>
                 </TableCell>
-                <TableCell className="hidden text-sm md:table-cell">
+                <TableCell className="hidden text-sm xl:table-cell">
                   <Link href={`/brokers/${p.owner.id}`} target="_blank" className="hover:underline">
                     {p.owner.name}
                   </Link>
                 </TableCell>
-                <TableCell className="hidden text-sm md:table-cell">{categoryLabel(p.category)}</TableCell>
-                <TableCell className="hidden font-medium md:table-cell">{formatPrice(p.price)}</TableCell>
-                <TableCell className="hidden md:table-cell">
+                <TableCell className="hidden text-sm xl:table-cell">{categoryLabel(p.category)}</TableCell>
+                <TableCell className="hidden font-medium xl:table-cell">{formatPrice(p.price)}</TableCell>
+                <TableCell className="hidden xl:table-cell">
                   <StatusBadge status={p.status} />
                 </TableCell>
-                <TableCell className="hidden text-right tabular-nums md:table-cell">{p.inquiryCount}</TableCell>
+                <TableCell className="hidden text-right tabular-nums xl:table-cell">{p.inquiryCount}</TableCell>
                 <TableCell className="pr-4">
                   <div className="flex justify-end gap-1">
                     <Link href={`/admin/listings/${p.id}/edit`} className={buttonVariants({ variant: "outline", size: "sm" })}>

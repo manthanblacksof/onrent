@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import Link from "next/link"
+import { bboxAround } from "@/lib/geo"
 
 /** href: listings around the visitor; place: "Juhu, Mumbai"; region: "Mumbai, Maharashtra, 400049" */
 type Found = { href: string; place: string | null; region: string | null }
@@ -10,12 +11,7 @@ const CACHE_KEY = "onrent:near-me:v2"
 const RADIUS_KM = 10
 
 /** Listings in a ~10 km box around the visitor (search filters by ?bbox=west,south,east,north). */
-const nearHref = (lat: number, lng: number) => {
-  const dLat = RADIUS_KM / 111
-  const dLng = RADIUS_KM / (111 * Math.cos((lat * Math.PI) / 180))
-  const bbox = [lng - dLng, lat - dLat, lng + dLng, lat + dLat].map((n) => n.toFixed(4)).join(",")
-  return `/properties?bbox=${bbox}`
-}
+const nearHref = (lat: number, lng: number) => `/properties?bbox=${bboxAround(lat, lng, RADIUS_KM)}`
 
 // ponytail: OpenStreetMap Nominatim (free, ~1 req/s per site); cached per tab so each visit asks once. Move to a paid geocoder if traffic grows.
 async function reverseGeocode(lat: number, lng: number): Promise<Pick<Found, "place" | "region">> {

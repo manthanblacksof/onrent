@@ -13,5 +13,8 @@ export async function sendEmail(to: string, subject: string, text: string, reply
     headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },
     body: JSON.stringify({ from: env.EMAIL_FROM, to, subject, text, reply_to: replyTo }),
   })
-  if (!r.ok) throw new HttpError(502, `Email failed: ${await r.text()}`)
+  if (!r.ok) {
+    console.error("email:", r.status, await r.text()) // log only: Resend's message can contain the account owner's address
+    throw new HttpError(502, "We couldn't send the email. Try again later.")
+  }
 }
