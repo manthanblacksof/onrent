@@ -5,6 +5,7 @@ import { BriefcaseBusiness, Building2, House, Inbox, Search } from "lucide-react
 import { UsersTable, type AdminUser } from "@/components/admin/users-table"
 import { CategoryBreakdown } from "@/components/category-breakdown"
 import { Pager } from "@/components/pager"
+import { AdminOverviewSkeleton, ParamsSuspense, TableSkeleton } from "@/components/skeletons"
 import { buttonVariants } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -32,12 +33,12 @@ export default function AdminDashboard({ searchParams }: PageProps<"/admin">) {
         <h1 className="text-2xl font-semibold tracking-tight">Admin dashboard</h1>
         <p className="text-muted-foreground">Listings, owners and brokers across OnRent.</p>
       </div>
-      <Suspense fallback={<div className="surface h-48 animate-pulse" />}>
+      <Suspense fallback={<AdminOverviewSkeleton />}>
         <Overview />
       </Suspense>
-      <Suspense fallback={<div className="surface h-64 animate-pulse" />}>
+      <ParamsSuspense searchParams={searchParams} fallback={<TableSkeleton />}>
         <UserList searchParams={searchParams} />
-      </Suspense>
+      </ParamsSuspense>
     </div>
   )
 }

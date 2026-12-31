@@ -1,5 +1,5 @@
-import { Suspense } from "react"
 import { InquiryList } from "@/components/broker/inquiries"
+import { InquiriesSkeleton, ParamsSuspense } from "@/components/skeletons"
 import type { Inquiry, Paged } from "@/lib/catalog"
 import { authedCached } from "@/lib/server"
 
@@ -12,9 +12,9 @@ export default function InquiriesPage({ searchParams }: PageProps<"/broker/inqui
         <h1 className="text-2xl font-semibold tracking-tight">Enquiries</h1>
         <p className="text-muted-foreground">Buyers and tenants who enquired. Call them directly or email them your details. Your number is never shown publicly.</p>
       </div>
-      <Suspense fallback={<div className="surface h-48 animate-pulse" />}>
+      <ParamsSuspense searchParams={searchParams} fallback={<InquiriesSkeleton />}>
         <List searchParams={searchParams} />
-      </Suspense>
+      </ParamsSuspense>
     </div>
   )
 }

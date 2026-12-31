@@ -6,6 +6,7 @@ import { BrokerReviews, Stars } from "@/components/broker-reviews"
 import { CategoryBreakdown } from "@/components/category-breakdown"
 import { EnquiryForm } from "@/components/enquiry-form"
 import { PropertyCard } from "@/components/property-card"
+import { ProfileSkeleton } from "@/components/skeletons"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import { accountLabel, initials } from "@/lib/catalog"
@@ -13,7 +14,7 @@ import { getBroker } from "@/lib/server"
 
 export default function BrokerProfilePage({ params }: PageProps<"/brokers/[id]">) {
   return (
-    <Suspense fallback={<div className="mx-auto max-w-7xl px-4 py-12"><div className="surface h-48 animate-pulse" /></div>}>
+    <Suspense fallback={<ProfileSkeleton />}>
       <Profile params={params} />
     </Suspense>
   )

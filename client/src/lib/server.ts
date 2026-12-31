@@ -46,41 +46,44 @@ export async function authedCached<T>(path: string) {
   return authed<T>(path)
 }
 
-// ---- Public data: cached on this server, invalidated by updateTag("properties") in actions.ts ----
-// ponytail: admin approvals happen on the API, so they show up when the cache revalidates (cacheLife "minutes")
+// ---- Public data: cached, invalidated by updateTag("properties") in actions.ts ----
+// Every change made on the site shows at once through the tag; the "listings" times (next.config.ts) only bound view
+// counts, new guest enquiries and edits made straight in the database.
+// "remote" = Vercel's shared cache, for reads that happen per request: plain "use cache" memory is lost between serverless
+// instances. getHome is baked into the static home page, so plain is enough there.
 const orNull = <T,>(p: Promise<T>) => p.catch((e) => (e instanceof ApiError && e.status === 404 ? null : Promise.reject(e)))
 
 export async function getHome() {
   "use cache"
-  cacheLife("minutes")
+  cacheLife("listings")
   cacheTag("properties")
   return api<{ recommended: Property[]; fresh: Property[]; topBuys: Property[]; cities: City[]; brokers: Broker[] }>("/home")
 }
 
 export async function searchProperties(query: string) {
-  "use cache"
-  cacheLife("minutes")
+  "use cache: remote"
+  cacheLife("listings")
   cacheTag("properties")
   return api<{ items: Property[]; total: number; page: number; pages: number }>(`/properties?${query}`)
 }
 
 export async function getCities() {
-  "use cache"
-  cacheLife("minutes")
+  "use cache: remote"
+  cacheLife("listings")
   cacheTag("properties")
   return api<City[]>("/cities")
 }
 
 export async function getProperty(id: string) {
-  "use cache"
-  cacheLife("minutes")
+  "use cache: remote"
+  cacheLife("listings")
   cacheTag("properties")
   return orNull(api<Property>(`/properties/${encodeURIComponent(id)}`))
 }
 
 export async function getBroker(id: string) {
-  "use cache"
-  cacheLife("minutes")
+  "use cache: remote"
+  cacheLife("listings")
   cacheTag("properties")
   return orNull(api<Omit<Broker, "listings"> & { listings: Property[]; byCategory: CategoryCounts; reviews: Review[] }>(`/brokers/${encodeURIComponent(id)}`))
 }

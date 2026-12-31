@@ -4,13 +4,14 @@ import { notFound } from "next/navigation"
 import { ArrowLeft } from "lucide-react"
 import { ListingForm } from "@/components/broker/listing-form"
 import { StatusBadge } from "@/components/broker/status-badge"
+import { FormSkeleton } from "@/components/skeletons"
 import { ApiError } from "@/lib/api"
 import type { Property } from "@/lib/catalog"
 import { authed, getCities, requireAdmin } from "@/lib/server"
 
 export default function AdminEditListingPage({ params }: PageProps<"/admin/listings/[id]/edit">) {
   return (
-    <Suspense fallback={<div className="surface h-96 animate-pulse" />}>
+    <Suspense fallback={<FormSkeleton heading />}>
       <Edit params={params} />
     </Suspense>
   )

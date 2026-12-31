@@ -20,14 +20,36 @@ export class HttpError extends Error {
   }
 }
 
+// Supabase's answer per access token, kept for a minute: asking takes ~0.6 s and one dashboard page makes several calls.
+// Only "whose token is this" is remembered; the profile (role, blocked) is read on every request.
+// ponytail: in this process only. With several API instances, a signed-out token can live up to a minute on the others.
+const VERIFIED_MS = 60_000
+const verified = new Map<string, { userId: Promise<string | null>; until: number }>()
+
+function userIdFor(token: string) {
+  const now = Date.now()
+  const hit = verified.get(token)
+  if (hit && hit.until > now) return hit.userId
+  for (const [t, v] of verified) if (v.until <= now) verified.delete(t)
+  const userId = supabase.auth.getUser(token).then(({ data, error }) => (error ? null : (data.user?.id ?? null)))
+  verified.set(token, { userId, until: now + VERIFIED_MS })
+  const drop = () => verified.delete(token) // never remember a failure: it may be a network blip
+  userId.then((id) => id ?? drop(), drop)
+  return userId
+}
+
+/** Call whenever sessions end (logout, password change), so their tokens stop working at once. */
+export async function forgetTokens(userId: string) {
+  for (const [t, v] of verified) if ((await v.userId.catch(() => null)) === userId) verified.delete(t)
+}
+
 // Verifies the Supabase access token (Authorization: Bearer <jwt>) and loads the Profile.
-// ponytail: getUser is a network call per request; switch to supabase.auth.getClaims (local JWKS verify) if latency matters
 export const auth: RequestHandler = async (req, _res, next) => {
   const token = req.headers.authorization?.match(/^Bearer (.+)$/)?.[1]
   if (!token) throw new HttpError(401, "Not signed in")
-  const { data, error } = await supabase.auth.getUser(token)
-  if (error || !data.user) throw new HttpError(401, "Session expired, sign in again")
-  const profile = await prisma.profile.findUnique({ where: { id: data.user.id } })
+  const id = await userIdFor(token)
+  if (!id) throw new HttpError(401, "Session expired, sign in again")
+  const profile = await prisma.profile.findUnique({ where: { id } })
   if (!profile) throw new HttpError(403, "No profile for this account")
   if (profile.isBlocked) throw new HttpError(403, "This account is blocked")
   req.user = profile

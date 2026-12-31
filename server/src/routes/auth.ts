@@ -3,7 +3,7 @@ import { Router } from "express"
 import type { Session } from "@supabase/supabase-js"
 import { anonClient, prisma, supabase } from "../db.ts"
 import { sendEmail } from "../email.ts"
-import { auth, authLimiter, HttpError, passwordLimiter } from "../middleware.ts"
+import { auth, authLimiter, forgetTokens, HttpError, passwordLimiter } from "../middleware.ts"
 import { canResetByEmail, ChangePassword, ForgotPassword, Login, profileChanges, ProfileUpdate, Refresh, ResetPassword, Signup, VerifyCode } from "../schemas.ts"
 import { broker } from "../serialize.ts"
 
@@ -46,6 +46,7 @@ authRoutes.post("/refresh", async (req, res) => {
 
 authRoutes.post("/logout", auth, async (req, res) => {
   await supabase.auth.admin.signOut(req.token!)
+  await forgetTokens(req.user!.id)
   res.status(204).end()
 })
 
@@ -115,6 +116,7 @@ async function setPassword(p: { id: string; email: string }, password: string) {
   const { data, error } = await anonClient().auth.signInWithPassword({ email: p.email, password })
   if (error) throw new HttpError(400, "Password changed. Sign in with the new one.")
   await supabase.auth.admin.signOut(data.session.access_token, "others")
+  await forgetTokens(p.id)
   return tokens(data.session)
 }
 

@@ -4,6 +4,10 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+  cacheLife: {
+    // refreshed in the background after 5 min; a quiet day still gets the old copy at once instead of waiting for the API
+    listings: { stale: 300, revalidate: 300, expire: 86400 },
+  },
   images: {
     remotePatterns: [
       { protocol: "https", hostname: "images.unsplash.com" }, // city tiles, auth page art

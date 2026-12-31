@@ -5,6 +5,7 @@ import { CurrentLocation } from "@/components/current-location"
 import { FilterBar } from "@/components/filter-bar"
 import { NearbyResults, RememberArea } from "@/components/nearby-results"
 import { PropertyCard } from "@/components/property-card"
+import { PropertyGridSkeleton, RESULTS_GRID, ResultsSkeleton } from "@/components/skeletons"
 import { buttonVariants } from "@/components/ui/button"
 import { placeName } from "@/lib/geo"
 import { getCities, searchProperties } from "@/lib/server"
@@ -20,7 +21,7 @@ export default function PropertiesPage(props: PageProps<"/properties">) {
   return (
     <div className="mx-auto max-w-7xl px-4 py-10">
       <h1 className="text-2xl font-semibold tracking-tight">Browse properties</h1>
-      <Suspense fallback={<p className="mt-6 text-muted-foreground">Loading properties…</p>}>
+      <Suspense fallback={<ResultsSkeleton />}>
         <Results searchParams={props.searchParams} />
       </Suspense>
     </div>
@@ -38,7 +39,23 @@ function toQuery(sp: SP) {
 async function Results({ searchParams }: Pick<PageProps<"/properties">, "searchParams">) {
   const sp = await searchParams
   const query = toQuery(sp)
-  const [{ items, total, page, pages }, cities] = await Promise.all([searchProperties(query), getCities()])
+  const search = searchProperties(query) // started here, so it doesn't wait for the cities
+  search.catch(() => {}) // List awaits it and reports the error
+  const cities = await getCities()
+  return (
+    <div className="mt-6 space-y-6">
+      {/* key: fresh defaults whenever the URL changes (Clear, header links) */}
+      <FilterBar key={JSON.stringify(sp)} sp={Object.fromEntries(Object.entries(sp).map(([k, v]) => [k, many(v)]))} cities={cities} />
+      {/* key: a new search shows the skeleton at once, under a filter bar that already has the new values */}
+      <Suspense key={query} fallback={<PropertyGridSkeleton count={PAGE_SIZE} />}>
+        <List sp={sp} query={query} search={search} />
+      </Suspense>
+    </div>
+  )
+}
+
+async function List({ sp, query, search }: { sp: SP; query: string; search: ReturnType<typeof searchProperties> }) {
+  const { items, total, page, pages } = await search
   const pageHref = (n: number) => {
     const u = new URLSearchParams()
     for (const [k, v] of Object.entries(sp)) if (k !== "page") many(v).forEach((x) => u.append(k, x))
@@ -53,12 +70,8 @@ async function Results({ searchParams }: Pick<PageProps<"/properties">, "searchP
   for (const k of ["q", "state", "city", "page", "pageSize"]) otherFilters.delete(k)
 
   return (
-    <div className="mt-6 space-y-6">
-      {place && <RememberArea place={place} />}
-      {/* key: fresh defaults whenever the URL changes (Clear, header links) */}
-      <FilterBar key={JSON.stringify(sp)} sp={Object.fromEntries(Object.entries(sp).map(([k, v]) => [k, many(v)]))} cities={cities} />
-
-      <section>
+    <section>
+        {place && <RememberArea place={place} />}
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-muted-foreground">
             {total > 0 && (
@@ -70,7 +83,7 @@ async function Results({ searchParams }: Pick<PageProps<"/properties">, "searchP
           </p>
         </div>
         {items.length ? (
-          <div className="grid grid-cols-3 gap-x-2 gap-y-5 sm:gap-x-5 sm:gap-y-8 lg:grid-cols-4">
+          <div className={RESULTS_GRID}>
             {items.map((p) => (
               <PropertyCard key={p.id} p={p} />
             ))}
@@ -106,8 +119,7 @@ async function Results({ searchParams }: Pick<PageProps<"/properties">, "searchP
             </PageLink>
           </nav>
         )}
-      </section>
-    </div>
+    </section>
   )
 }
 

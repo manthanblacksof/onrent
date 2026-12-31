@@ -1,7 +1,7 @@
-import { Suspense } from "react"
 import Link from "next/link"
 import { Mail, Phone } from "lucide-react"
 import { Pager } from "@/components/pager"
+import { ParamsSuspense, TableSkeleton } from "@/components/skeletons"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { accountLabel, type AccountType, type Inquiry, type Paged } from "@/lib/catalog"
 import { authedCached, requireAdmin } from "@/lib/server"
@@ -17,9 +17,9 @@ export default function AdminEnquiriesPage({ searchParams }: PageProps<"/admin/e
         <h1 className="text-2xl font-semibold tracking-tight">Customer enquiries</h1>
         <p className="text-muted-foreground">Every enquiry sent to any owner or broker, with the customer&apos;s contact details.</p>
       </div>
-      <Suspense fallback={<div className="surface h-64 animate-pulse" />}>
+      <ParamsSuspense searchParams={searchParams} fallback={<TableSkeleton />}>
         <Enquiries searchParams={searchParams} />
-      </Suspense>
+      </ParamsSuspense>
     </div>
   )
 }

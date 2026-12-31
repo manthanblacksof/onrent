@@ -1,6 +1,7 @@
 import { Suspense } from "react"
 import { ListingForm } from "@/components/broker/listing-form"
 import { VerifyFirstDialog } from "@/components/broker/verify-email"
+import { FormSkeleton } from "@/components/skeletons"
 import { getCities, getMe } from "@/lib/server"
 
 export default function NewListingPage() {
@@ -10,7 +11,7 @@ export default function NewListingPage() {
         <h1 className="text-2xl font-semibold tracking-tight">Add a listing</h1>
         <p className="text-muted-foreground">Your listing goes live as soon as you publish it.</p>
       </div>
-      <Suspense fallback={<div className="surface h-96 animate-pulse" />}>
+      <Suspense fallback={<FormSkeleton />}>
         <Form />
       </Suspense>
     </div>

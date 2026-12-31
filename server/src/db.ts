@@ -3,7 +3,8 @@ import { createClient } from "@supabase/supabase-js"
 import { env } from "./env.ts"
 import { PrismaClient } from "./generated/prisma/client.ts"
 
-export const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: env.DATABASE_URL }) })
+// Idle connections stay open 5 min (pg closes them after 10 s): reconnecting costs several round trips to the database
+export const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: env.DATABASE_URL, idleTimeoutMillis: 300_000 }) })
 
 const noSession = { auth: { persistSession: false, autoRefreshToken: false } }
 

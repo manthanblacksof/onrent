@@ -1,10 +1,10 @@
-import { Suspense } from "react"
 import Form from "next/form"
 import Image from "next/image"
 import Link from "next/link"
 import { ExternalLink, Pencil, Search } from "lucide-react"
 import { StatusBadge } from "@/components/broker/status-badge"
 import { Pager } from "@/components/pager"
+import { ParamsSuspense, TableSkeleton } from "@/components/skeletons"
 import { buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -19,9 +19,9 @@ export default function AdminListingsPage({ searchParams }: PageProps<"/admin/li
         <h1 className="text-2xl font-semibold tracking-tight">Listings</h1>
         <p className="text-muted-foreground">Every listing on OnRent, newest first. Edit any of them on the poster&apos;s behalf.</p>
       </div>
-      <Suspense fallback={<div className="surface h-64 animate-pulse" />}>
+      <ParamsSuspense searchParams={searchParams} fallback={<TableSkeleton rows={10} photo />}>
         <Listings searchParams={searchParams} />
-      </Suspense>
+      </ParamsSuspense>
     </div>
   )
 }

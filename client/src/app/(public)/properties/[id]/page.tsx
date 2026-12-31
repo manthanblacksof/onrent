@@ -16,6 +16,7 @@ import {
   Users,
 } from "lucide-react"
 import { EnquiryForm } from "@/components/enquiry-form"
+import { PropertyDetailSkeleton } from "@/components/skeletons"
 import { Badge } from "@/components/ui/badge"
 import { PhotoCarousel } from "@/components/photo-carousel"
 import { ViewPing } from "@/components/view-ping"
@@ -25,7 +26,7 @@ import { formatPrice } from "@/lib/utils"
 
 export default function PropertyPage({ params }: PageProps<"/properties/[id]">) {
   return (
-    <Suspense fallback={<div className="mx-auto max-w-7xl px-4 py-8"><div className="h-72 animate-pulse rounded-xl bg-muted sm:h-[440px]" /></div>}>
+    <Suspense fallback={<PropertyDetailSkeleton />}>
       <Property params={params} />
     </Suspense>
   )

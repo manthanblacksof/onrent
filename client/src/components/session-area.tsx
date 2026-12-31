@@ -4,13 +4,14 @@ import { LayoutDashboard, LogIn } from "lucide-react"
 import { AccountMenu } from "@/components/account-menu"
 import { NotificationBell } from "@/components/broker/inquiries"
 import { buttonVariants } from "@/components/ui/button"
+import { Skeleton } from "@/components/ui/skeleton"
 import type { Inquiry, Paged } from "@/lib/catalog"
 import { authed, getMe } from "@/lib/server"
 
 // Header account controls. Reads the session cookie, so it streams in behind Suspense and the rest of the page stays static.
 export function SessionArea() {
   return (
-    <Suspense fallback={<div className="size-9" />}>
+    <Suspense fallback={<Skeleton className="m-0.5 size-8 rounded-full" />}>
       <Account />
     </Suspense>
   )

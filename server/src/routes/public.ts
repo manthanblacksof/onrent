@@ -9,10 +9,10 @@ import { broker, page, property, propertyInclude, skipTake } from "../serialize.
 
 export const publicRoutes = Router()
 
-// Public reads may be cached briefly by browsers (home "near you", favorites). Per route on purpose: this router is
+// Public reads may be cached briefly by browsers and the CDN (home "near you", favorites). Per route on purpose: this router is
 // mounted at /api ahead of /api/broker and /api/admin, so a router-wide header would leak onto private responses.
 const cacheable: RequestHandler = (_req, res, next) => {
-  res.set("Cache-Control", "public, max-age=30, stale-while-revalidate=120")
+  res.set("Cache-Control", "public, max-age=30, s-maxage=60, stale-while-revalidate=600")
   next()
 }
 
@@ -50,7 +50,8 @@ async function search(s: z.infer<typeof Search>) {
     const newest = await prisma.property.findMany({ where, select: { id: true, ownerId: true }, orderBy: [SORT.newest, { id: "asc" }], take: 1000 })
     where = { ...live, id: { in: latestPerBroker(newest, s.perBroker) } }
   }
-  const [total, rows] = await prisma.$transaction([
+  // in parallel, not a transaction: that runs them one by one, and a total that is off by one for a moment is harmless
+  const [total, rows] = await Promise.all([
     prisma.property.count({ where }),
     prisma.property.findMany({ where, include: propertyInclude, orderBy: [SORT[s.sort], { id: "asc" }], ...skipTake(s) }),
   ])

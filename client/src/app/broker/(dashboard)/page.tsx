@@ -5,6 +5,7 @@ import { ListingsTable } from "@/components/broker/listings-table"
 import { VerifyTag } from "@/components/broker/verify-email"
 import { CategoryBreakdown } from "@/components/category-breakdown"
 import { Pager } from "@/components/pager"
+import { BrokerOverviewSkeleton, ParamsSuspense, TableSkeleton } from "@/components/skeletons"
 import { Badge } from "@/components/ui/badge"
 import { buttonVariants } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -23,12 +24,12 @@ const PAGE_SIZE = 8
 export default function BrokerOverview({ searchParams }: PageProps<"/broker">) {
   return (
     <div className="space-y-8">
-      <Suspense fallback={<div className="grid grid-cols-2 gap-4 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <div key={i} className="surface h-28 animate-pulse" />)}</div>}>
+      <Suspense fallback={<BrokerOverviewSkeleton />}>
         <Overview />
       </Suspense>
-      <Suspense fallback={<div className="surface h-64 animate-pulse" />}>
+      <ParamsSuspense searchParams={searchParams} fallback={<TableSkeleton rows={PAGE_SIZE} photo />}>
         <MyListings searchParams={searchParams} />
-      </Suspense>
+      </ParamsSuspense>
     </div>
   )
 }
