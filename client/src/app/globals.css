@@ -170,3 +170,17 @@
     }
   }
 }
+/* 404 board (not-found.tsx): pushed once, then a slow idle swing */
+@theme {
+  --animate-sway: sway-in 2.4s ease-in-out both, sway 5s ease-in-out 2.4s infinite;
+  @keyframes sway-in {
+    0% { transform: rotate(-16deg); }
+    30% { transform: rotate(11deg); }
+    60% { transform: rotate(-6deg); }
+    100% { transform: rotate(3deg); }
+  }
+  @keyframes sway {
+    0%, 100% { transform: rotate(3deg); }
+    50% { transform: rotate(-3deg); }
+  }
+}

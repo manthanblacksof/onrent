@@ -108,9 +108,14 @@ authRoutes.post("/verify-email", auth, async (req, res) => {
 const accountFor = async (email: string) =>
   canResetByEmail(email) ? (await prisma.profile.findMany({ where: { email: { equals: email, mode: "insensitive" }, isBlocked: false } })).find((p) => p.email.toLowerCase() === email.toLowerCase()) : undefined
 
-async function setPassword(id: string, password: string) {
-  const { error } = await supabase.auth.admin.updateUserById(id, { password })
-  if (error) throw new HttpError(400, error.message)
+/** Supabase ends every session of the account on a password change, the caller's too, so this returns a new one. */
+async function setPassword(p: { id: string; email: string }, password: string) {
+  const changed = await supabase.auth.admin.updateUserById(p.id, { password })
+  if (changed.error) throw new HttpError(400, changed.error.message)
+  const { data, error } = await anonClient().auth.signInWithPassword({ email: p.email, password })
+  if (error) throw new HttpError(400, "Password changed. Sign in with the new one.")
+  await supabase.auth.admin.signOut(data.session.access_token, "others")
+  return tokens(data.session)
 }
 
 // Always 204, sent before the lookup, so neither the answer nor its timing tells whether the email has an account.
@@ -129,21 +134,16 @@ authRoutes.post("/reset-password", authLimiter, async (req, res) => {
   const p = await accountFor(email)
   // one message for every failure, for the same reason as above
   if (!p || (await checkCode(p.id, code)) !== "ok") throw new HttpError(400, "Wrong or expired code")
-  await setPassword(p.id, password)
+  const session = await setPassword(p, password)
   await prisma.emailOtp.deleteMany({ where: { profileId: p.id } })
-  const { data, error } = await anonClient().auth.signInWithPassword({ email: p.email, password })
-  if (error) throw new HttpError(400, "Password changed. Sign in with the new one.")
-  await supabase.auth.admin.signOut(data.session.access_token, "others")
-  res.json({ session: tokens(data.session) })
+  res.json({ session })
 })
 
 authRoutes.post("/change-password", auth, passwordLimiter, async (req, res) => {
   const { current, password } = ChangePassword.parse(req.body)
   const { error } = await anonClient().auth.signInWithPassword({ email: req.user!.email, password: current })
   if (error) throw new HttpError(400, error.code === "invalid_credentials" ? "Current password is wrong" : error.message) // not 401: that means a dead session
-  await setPassword(req.user!.id, password)
-  await supabase.auth.admin.signOut(req.token!, "others") // also ends the session the check above opened
-  res.status(204).end()
+  res.json({ session: await setPassword(req.user!, password) })
 })
 
 authRoutes.patch("/me", auth, async (req, res) => {

@@ -18,12 +18,16 @@ async function run<T>(fn: () => Promise<T>): Promise<Result<T>> {
   }
 }
 
+async function storeSession(s: Session) {
+  const jar = await cookies()
+  for (const c of sessionCookies(s)) jar.set(...c)
+}
+
 /** The browser signs in against the API directly (per-IP rate limit), then hands the tokens here to become httpOnly cookies. */
 export async function startSession(s: Session) {
   return run(async () => {
     const me = await api<Me>("/auth/me", { token: s.access_token }) // only store tokens the API accepts
-    const jar = await cookies()
-    for (const c of sessionCookies(s)) jar.set(...c)
+    await storeSession(s)
     return { role: me.role } // from the API, never from the client: decides where login lands
   })
 }
@@ -38,7 +42,11 @@ export async function logout() {
 }
 
 export async function changePassword(current: string, password: string) {
-  return run(() => authed<void>("/auth/change-password", { method: "POST", json: { current, password } }))
+  return run(async () => {
+    // the change ends every session, this one too: keep the new one or the next click lands on login
+    const { session } = await authed<{ session: Session }>("/auth/change-password", { method: "POST", json: { current, password } })
+    await storeSession(session)
+  })
 }
 
 // ---- Listings ----

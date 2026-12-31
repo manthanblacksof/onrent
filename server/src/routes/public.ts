@@ -71,8 +71,8 @@ const brokerSelect = {
 } satisfies Prisma.ProfileSelect
 
 const publicBroker = ({ _count, ...b }: Prisma.ProfileGetPayload<{ select: typeof brokerSelect }>) => broker({ ...b, listings: _count.listings })
-// Anyone who can list, owners included: their profiles, reviews and enquiries work the same
-const liveBroker = { role: "BROKER", isBlocked: false } satisfies Prisma.ProfileWhereInput
+// Anyone who can list (owners, brokers, admins): their profiles, reviews and enquiries work the same
+const liveBroker = { isBlocked: false } satisfies Prisma.ProfileWhereInput
 
 // Average star rating + review count per broker, merged onto public broker cards.
 async function withRatings<T extends { id: string }>(brokers: T[]) {
@@ -83,7 +83,7 @@ async function withRatings<T extends { id: string }>(brokers: T[]) {
 
 const topBrokers = (take: number) =>
   prisma.profile
-    .findMany({ where: { ...liveBroker, accountType: "BROKER" }, select: brokerSelect, orderBy: [{ listings: { _count: "desc" } }, { createdAt: "asc" }], take })
+    .findMany({ where: { ...liveBroker, role: "BROKER", accountType: "BROKER" }, select: brokerSelect, orderBy: [{ listings: { _count: "desc" } }, { createdAt: "asc" }], take })
     .then((r) => withRatings(r.map(publicBroker)))
 
 const cities = () =>
