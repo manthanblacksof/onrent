@@ -30,7 +30,7 @@ export async function SiteFooter() {
 
           <Column title="Brokers and owners" more={{ href: "/broker/signup", label: "Post a free listing" }}>
             {[
-              { href: "/broker/login", label: "Broker login" },
+              { href: "/broker/login", label: "Login" },
               { href: "/favorites", label: "Your favorites" },
             ]}
           </Column>

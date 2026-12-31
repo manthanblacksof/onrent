@@ -13,7 +13,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { logout } from "@/lib/actions"
-import { initials, type Me } from "@/lib/catalog"
+import { initials, userLabel, type Me } from "@/lib/catalog"
 
 export function AccountMenu({ me }: { me: Me }) {
   return (
@@ -26,6 +26,7 @@ export function AccountMenu({ me }: { me: Me }) {
           <DropdownMenuLabel>
             <p className="font-medium text-foreground">{me.name}</p>
             <p className="text-xs font-normal">{me.email}</p>
+            <p className="text-xs font-normal">{userLabel(me)} account</p>
           </DropdownMenuLabel>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />

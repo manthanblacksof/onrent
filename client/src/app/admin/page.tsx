@@ -1,27 +1,28 @@
 import { Suspense } from "react"
 import Form from "next/form"
-import { Building2, Inbox, Search, Users } from "lucide-react"
+import Link from "next/link"
+import { BriefcaseBusiness, Building2, House, Inbox, Search } from "lucide-react"
 import { UsersTable, type AdminUser } from "@/components/admin/users-table"
 import { CategoryBreakdown } from "@/components/category-breakdown"
 import { Pager } from "@/components/pager"
+import { buttonVariants } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
-import type { CategoryCounts, Paged } from "@/lib/catalog"
+import { ACCOUNT_TYPES, type CategoryCounts, type Paged } from "@/lib/catalog"
 import { authedCached, requireAdmin } from "@/lib/server"
 
-type Stats = { listings: number; byCategory: CategoryCounts; brokers: number; inquiries: number }
+type Stats = { listings: number; byCategory: CategoryCounts; owners: number; brokers: number; inquiries: number }
 type SP = Awaited<PageProps<"/admin">["searchParams"]>
 
 const one = (v: string | string[] | undefined) => (typeof v === "string" ? v.trim() : "")
 const pageOf = (v: string | string[] | undefined) => Math.max(1, Number(one(v)) || 1)
 
-/** Same page, one param changed: the brokers and enquiries pagers don't reset each other. */
-const hrefWith = (sp: SP, key: string, n: number) => {
-  const u = new URLSearchParams()
-  for (const k of ["q", "bp"]) if (one(sp[k])) u.set(k, one(sp[k]))
-  if (n > 1) u.set(key, String(n))
-  else u.delete(key)
-  return `/admin${u.size ? `?${u}` : ""}`
+const typeOf = (sp: SP) => ACCOUNT_TYPES.find((t) => t.value === one(sp.type))?.value // anything else in the URL = everyone
+
+/** The user list with this search, account type and page. */
+const usersHref = (q: string, type?: string, page = 1) => {
+  const u = new URLSearchParams({ ...(q && { q }), ...(type && { type }), ...(page > 1 && { bp: String(page) }) })
+  return `/admin${u.size ? `?${u}` : ""}#users`
 }
 
 export default function AdminDashboard({ searchParams }: PageProps<"/admin">) {
@@ -29,13 +30,13 @@ export default function AdminDashboard({ searchParams }: PageProps<"/admin">) {
     <div className="space-y-10">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Admin dashboard</h1>
-        <p className="text-muted-foreground">Listings and brokers across OnRent.</p>
+        <p className="text-muted-foreground">Listings, owners and brokers across OnRent.</p>
       </div>
       <Suspense fallback={<div className="surface h-48 animate-pulse" />}>
         <Overview />
       </Suspense>
       <Suspense fallback={<div className="surface h-64 animate-pulse" />}>
-        <Brokers searchParams={searchParams} />
+        <UserList searchParams={searchParams} />
       </Suspense>
     </div>
   )
@@ -46,12 +47,13 @@ async function Overview() {
   const s = await authedCached<Stats>("/admin/stats")
   const cards = [
     { label: "Total listings", value: s.listings, icon: Building2 },
-    { label: "Brokers", value: s.brokers, icon: Users },
+    { label: "Owners", value: s.owners, icon: House },
+    { label: "Brokers", value: s.brokers, icon: BriefcaseBusiness },
     { label: "Customer enquiries", value: s.inquiries, icon: Inbox },
   ]
   return (
     <section className="space-y-4">
-      <div className="grid grid-cols-3 gap-2 sm:gap-4">
+      <div className="grid grid-cols-2 gap-2 sm:gap-4 lg:grid-cols-4">
         {cards.map(({ label, value, icon: Icon }) => (
           <Card key={label}>
             <CardContent className="space-y-3">
@@ -68,25 +70,42 @@ async function Overview() {
   )
 }
 
-async function Brokers({ searchParams }: Pick<PageProps<"/admin">, "searchParams">) {
+async function UserList({ searchParams }: Pick<PageProps<"/admin">, "searchParams">) {
   const me = await requireAdmin()
   const sp = await searchParams
   const q = one(sp.q)
-  const data = await authedCached<Paged<AdminUser>>(`/admin/users?${new URLSearchParams({ ...(q && { q }), page: String(pageOf(sp.bp)), pageSize: "10" })}`)
+  const type = typeOf(sp)
+  const data = await authedCached<Paged<AdminUser>>(`/admin/users?${new URLSearchParams({ ...(q && { q }), ...(type && { type }), page: String(pageOf(sp.bp)), pageSize: "10" })}`)
   return (
-    <section className="space-y-4">
+    <section id="users" className="scroll-mt-20 space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold">Brokers</h2>
-          <p className="text-sm text-muted-foreground">Verified brokers get the blue tick and can post listings. Blocking signs a broker out and hides all their listings.</p>
+          <h2 className="text-lg font-semibold">Owners and brokers</h2>
+          <p className="text-sm text-muted-foreground">Verified users get the blue tick and can post listings. Blocking signs a user out and hides all their listings.</p>
         </div>
         <Form action="/admin" className="relative w-full max-w-xs">
           <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input name="q" defaultValue={q} placeholder="Search name or email" className="pl-9" aria-label="Search brokers" />
+          {type && <input type="hidden" name="type" value={type} />}
+          <Input name="q" defaultValue={q} placeholder="Search name or email" className="pl-9" aria-label="Search users" />
         </Form>
       </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <nav aria-label="Filter by account type" className="flex gap-2">
+          {[{ value: undefined, label: "All" }, ...ACCOUNT_TYPES.map((t) => ({ value: t.value, label: `${t.label}s` }))].map((t) => (
+            <Link
+              key={t.label}
+              href={usersHref(q, t.value)}
+              aria-current={type === t.value ? "page" : undefined}
+              className={buttonVariants({ variant: type === t.value ? "default" : "outline", size: "sm" })}
+            >
+              {t.label}
+            </Link>
+          ))}
+        </nav>
+        <p className="text-sm text-muted-foreground">{data.total.toLocaleString("en-IN")} {data.total === 1 ? "user" : "users"}</p>
+      </div>
       <UsersTable users={data.items} meId={me.id} />
-      <Pager page={data.page} pages={data.pages} href={(n) => hrefWith(sp, "bp", n)} />
+      <Pager page={data.page} pages={data.pages} href={(n) => usersHref(q, type, n)} />
     </section>
   )
 }

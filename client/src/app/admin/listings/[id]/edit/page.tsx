@@ -41,7 +41,7 @@ async function Edit({ params }: Pick<PageProps<"/admin/listings/[id]/edit">, "pa
           <Link href={`/brokers/${listing.owner.id}`} target="_blank" className="font-medium text-foreground hover:underline">
             {listing.owner.name}
           </Link>
-          . Changes apply as soon as you save; the broker stays the owner.
+          . Changes apply as soon as you save; the listing stays under their account.
         </p>
       </div>
       <ListingForm listing={listing} cities={await cities} asAdmin />

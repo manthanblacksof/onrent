@@ -11,13 +11,14 @@ adminRoutes.use(auth, requireRole("ADMIN"))
 
 // Dashboard totals: every listing (any status) and its split by category.
 adminRoutes.get("/stats", async (_req, res) => {
-  const [byCategory, brokers, inquiries] = await Promise.all([
+  const [byCategory, byType, inquiries] = await Promise.all([
     prisma.property.groupBy({ by: ["category"], _count: { _all: true } }),
-    prisma.profile.count({ where: { role: "BROKER" } }),
+    prisma.profile.groupBy({ by: ["accountType"], where: { role: "BROKER" }, _count: { _all: true } }), // admins aren't counted
     prisma.inquiry.count(),
   ])
   const counts = Object.fromEntries(byCategory.map((c) => [c.category, c._count._all]))
-  res.json({ listings: byCategory.reduce((n, c) => n + c._count._all, 0), byCategory: counts, brokers, inquiries })
+  const people = Object.fromEntries(byType.map((t) => [t.accountType, t._count._all]))
+  res.json({ listings: byCategory.reduce((n, c) => n + c._count._all, 0), byCategory: counts, owners: people.OWNER ?? 0, brokers: people.BROKER ?? 0, inquiries })
 })
 
 // Every customer enquiry, newest first, with the broker it went to.
@@ -27,7 +28,7 @@ adminRoutes.get("/inquiries", async (req, res) => {
     prisma.inquiry.count(),
     prisma.inquiry.findMany({
       orderBy: { createdAt: "desc" },
-      include: { property: { select: { id: true, title: true } }, broker: { select: { id: true, name: true } } },
+      include: { property: { select: { id: true, title: true } }, broker: { select: { id: true, name: true, accountType: true } } },
       ...skipTake(q),
     }),
   ])
@@ -63,11 +64,13 @@ adminRoutes.put("/listings/:id", async (req, res) => {
   res.json(await replaceListing(old, req.body, old.ownerId, req.user!.id))
 })
 
+// ?type=OWNER|BROKER leaves admins out, so its total matches the count in /stats.
 adminRoutes.get("/users", async (req, res) => {
   const q = AdminUsers.parse(req.query)
-  const where: Prisma.ProfileWhereInput = q.q
-    ? { OR: [{ name: { contains: q.q, mode: "insensitive" } }, { email: { contains: q.q, mode: "insensitive" } }] }
-    : {}
+  const where: Prisma.ProfileWhereInput = {
+    ...(q.type && { accountType: q.type, role: "BROKER" }),
+    ...(q.q && { OR: [{ name: { contains: q.q, mode: "insensitive" } }, { email: { contains: q.q, mode: "insensitive" } }] }),
+  }
   const [total, items] = await prisma.$transaction([
     prisma.profile.count({ where }),
     prisma.profile.findMany({ where, orderBy: { createdAt: "desc" }, include: { _count: { select: { listings: true, inquiries: true } } }, ...skipTake(q) }),

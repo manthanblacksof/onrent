@@ -8,7 +8,7 @@ import { EnquiryForm } from "@/components/enquiry-form"
 import { PropertyCard } from "@/components/property-card"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
-import { initials } from "@/lib/catalog"
+import { accountLabel, initials } from "@/lib/catalog"
 import { getBroker } from "@/lib/server"
 
 export default function BrokerProfilePage({ params }: PageProps<"/brokers/[id]">) {
@@ -34,7 +34,7 @@ async function Profile({ params }: Pick<PageProps<"/brokers/[id]">, "params">) {
           <h1 className="flex items-center justify-center gap-2 text-2xl font-semibold tracking-tight sm:justify-start">
             {b.name} {b.emailVerified && <BadgeCheck className="size-5 fill-blue-500 text-white" aria-label="Verified" />}
           </h1>
-          {b.agency && <p className="text-muted-foreground">{b.agency}</p>}
+          <p className="text-muted-foreground">{[b.agency, accountLabel(b.accountType)].filter(Boolean).join(" · ")}</p>
           {b.city && (
             <p className="mt-2 flex items-center justify-center gap-1 text-sm text-muted-foreground sm:justify-start">
               <MapPin className="size-4" /> {b.city}
@@ -47,7 +47,7 @@ async function Profile({ params }: Pick<PageProps<"/brokers/[id]">, "params">) {
                 value: b.rating ? <span className="flex items-center gap-2">{b.rating.toFixed(1)} <Stars value={b.rating} /></span> : "New",
               },
               { label: "Listings", value: Object.values(b.byCategory).reduce((a, n) => a + (n ?? 0), 0) },
-              { label: "Years", value: b.experienceYears },
+              ...(b.accountType === "OWNER" ? [] : [{ label: "Years", value: b.experienceYears }]),
             ].map(({ label, value }) => (
               <div key={label} className="flex flex-col-reverse">
                 <dt className="text-muted-foreground">{label}</dt>

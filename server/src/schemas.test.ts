@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { AdminUserUpdate, canResetByEmail, InquiryInput, latestPerBroker, ListingInput, Search, tsQuery } from "./schemas.ts"
+import { AdminUsers, AdminUserUpdate, canResetByEmail, InquiryInput, latestPerBroker, ListingInput, profileChanges, ProfileUpdate, Search, Signup, tsQuery } from "./schemas.ts"
 
 test("search query parsing", () => {
   const s = Search.parse({ q: "", bhk: "4", min: "", amenity: "Gym", bbox: "72.8,18.9,73,19.2", page: "2" })
@@ -14,6 +14,9 @@ test("search query parsing", () => {
   assert.deepEqual(latestPerBroker([{ id: "1", ownerId: "a" }, { id: "2", ownerId: "a" }, { id: "3", ownerId: "b" }, { id: "4", ownerId: "a" }], 2), ["1", "2", "3"])
   assert.throws(() => Search.parse({ amenity: ["Gym", "Helipad"] }))
   assert.throws(() => Search.parse({ bbox: "1,2,3" }))
+  assert.equal(Search.parse({ postedBy: "OWNER" }).postedBy, "OWNER")
+  assert.equal(Search.parse({ postedBy: "" }).postedBy, undefined)
+  assert.throws(() => Search.parse({ postedBy: "ADMIN" }))
 })
 
 test("tsQuery strips operators and prefix-matches words", () => {
@@ -36,6 +39,30 @@ test("public inboxes can't reset a password by email", () => {
   assert.equal(canResetByEmail("X@MAILINATOR.COM"), false)
   assert.equal(canResetByEmail("broker@gmail.com"), true)
   assert.equal(canResetByEmail("a@notmailinator.com"), true)
+})
+
+test("account type: owner or broker, never a role", () => {
+  const base = { name: "A", phone: "+91 98111 22334", email: "a@b.co", password: "12345678" }
+  assert.equal(Signup.parse(base).accountType, "BROKER")
+  assert.equal(Signup.parse({ ...base, accountType: "OWNER" }).accountType, "OWNER")
+  assert.throws(() => Signup.parse({ ...base, accountType: "ADMIN" }))
+  assert.ok(!("role" in Signup.parse({ ...base, role: "ADMIN" })))
+  assert.deepEqual(ProfileUpdate.parse({ name: "B" }), { name: "B" }) // a partial update must not reset the type
+  assert.throws(() => ProfileUpdate.parse({ accountType: "ADMIN" }))
+})
+
+test("admin user list filters by account type", () => {
+  assert.equal(AdminUsers.parse({ type: "OWNER" }).type, "OWNER")
+  assert.equal(AdminUsers.parse({ type: "" }).type, undefined)
+  assert.throws(() => AdminUsers.parse({ type: "ADMIN" }))
+})
+
+test("owners keep no agency or experience", () => {
+  const cleared = { agency: null, experienceYears: 0 }
+  assert.deepEqual(profileChanges("BROKER", { accountType: "OWNER", agency: "X" }), { accountType: "OWNER", ...cleared })
+  assert.deepEqual(profileChanges("OWNER", { agency: "X", experienceYears: 9 }), cleared)
+  assert.deepEqual(profileChanges("OWNER", { accountType: "BROKER", agency: "X" }), { accountType: "BROKER", agency: "X" })
+  assert.deepEqual(profileChanges("BROKER", { name: "B" }), { name: "B" })
 })
 
 test("inquiry needs a target", () => {

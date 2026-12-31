@@ -54,7 +54,7 @@ export function NearbyBuys({ fallback }: { fallback: Property[] }) {
       <div className="mb-6 flex items-end justify-between gap-4">
         <div>
           <h2 className="text-2xl font-semibold tracking-tight">{near && near.name !== "you" ? `Top properties to buy near ${near.name}` : "Top properties to buy in your area"}</h2>
-          <p className="text-muted-foreground">{near ? "Latest from each broker" : "Most-viewed homes for sale right now"}</p>
+          <p className="text-muted-foreground">{near ? "Latest from owners and brokers" : "Most-viewed homes for sale right now"}</p>
         </div>
         <Link href={near ? `/properties?category=SALE&bbox=${near.bbox}` : "/properties?category=SALE&sort=popular"} className="flex shrink-0 items-center gap-1 text-sm font-medium text-primary hover:underline">
           View all <ArrowRight className="size-4" />

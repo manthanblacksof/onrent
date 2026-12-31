@@ -5,9 +5,10 @@ import { ListingsTable } from "@/components/broker/listings-table"
 import { VerifyTag } from "@/components/broker/verify-email"
 import { CategoryBreakdown } from "@/components/category-breakdown"
 import { Pager } from "@/components/pager"
+import { Badge } from "@/components/ui/badge"
 import { buttonVariants } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import type { CategoryCounts, Inquiry, Paged, Property } from "@/lib/catalog"
+import { userLabel, type CategoryCounts, type Inquiry, type Paged, type Property } from "@/lib/catalog"
 import { authedCached, getMe } from "@/lib/server"
 
 type Stats = {
@@ -39,8 +40,9 @@ const greeting = () => {
 
 async function Overview() {
   const [me, s] = await Promise.all([getMe(), authedCached<Stats>("/broker/stats")])
+  const owner = me?.accountType === "OWNER"
   const stats = [
-    { label: "Active listings", value: s.activeListings, icon: Building2 },
+    { label: owner ? "Live properties" : "Active listings", value: s.activeListings, icon: Building2 },
     { label: "Enquiries", value: s.inquiries, icon: Inbox },
   ]
 
@@ -49,12 +51,12 @@ async function Overview() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="flex flex-wrap items-center gap-2 text-2xl font-semibold tracking-tight">
-            {greeting()}, {me?.name.split(" ")[0]} {me && <VerifyTag verified={me.emailVerified} />}
+            {greeting()}, {me?.name.split(" ")[0]} {me && <Badge variant="secondary">{userLabel(me)}</Badge>} {me && <VerifyTag verified={me.emailVerified} />}
           </h1>
-          <p className="text-muted-foreground">Here&apos;s how your listings are doing.</p>
+          <p className="text-muted-foreground">{owner ? "Here's how your properties are doing." : "Here's how your listings are doing."}</p>
         </div>
         <Link href="/broker/listings/new" className={buttonVariants({ size: "lg", className: "px-4" })}>
-          <Plus /> Add listing
+          <Plus /> {owner ? "Add property" : "Add listing"}
         </Link>
       </div>
 
@@ -73,7 +75,7 @@ async function Overview() {
         </div>
         <Card>
           <CardHeader>
-            <CardTitle>Listings by type</CardTitle>
+            <CardTitle>{owner ? "Properties by type" : "Listings by type"}</CardTitle>
           </CardHeader>
           <CardContent>
             <CategoryBreakdown counts={s.byCategory} />
@@ -111,11 +113,11 @@ async function Overview() {
 
 async function MyListings({ searchParams }: Pick<PageProps<"/broker">, "searchParams">) {
   const page = Math.max(1, Number((await searchParams).page) || 1)
-  const data = await authedCached<Paged<Property>>(`/broker/listings?page=${page}&pageSize=${PAGE_SIZE}`)
+  const [me, data] = await Promise.all([getMe(), authedCached<Paged<Property>>(`/broker/listings?page=${page}&pageSize=${PAGE_SIZE}`)])
   return (
     <section id="listings" className="space-y-4">
       <div>
-        <h2 className="text-lg font-semibold">My listings</h2>
+        <h2 className="text-lg font-semibold">{me?.accountType === "OWNER" ? "My properties" : "My listings"}</h2>
         <p className="text-sm text-muted-foreground">{data.total} in total. Edit, pause or remove your properties.</p>
       </div>
       {/* key: a new page replaces the table's optimistic row state */}

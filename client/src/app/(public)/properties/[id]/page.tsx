@@ -19,7 +19,7 @@ import { EnquiryForm } from "@/components/enquiry-form"
 import { Badge } from "@/components/ui/badge"
 import { PhotoCarousel } from "@/components/photo-carousel"
 import { ViewPing } from "@/components/view-ping"
-import { categoryLabel, furnishingLabel, initials, isMonthly, typeLabel } from "@/lib/catalog"
+import { accountLabel, categoryLabel, furnishingLabel, initials, isMonthly, typeLabel } from "@/lib/catalog"
 import { getProperty } from "@/lib/server"
 import { formatPrice } from "@/lib/utils"
 
@@ -136,7 +136,7 @@ async function Property({ params }: Pick<PageProps<"/properties/[id]">, "params"
                   <Link href={`/brokers/${p.owner.id}`} className="hover:underline">{p.owner.name}</Link>
                   {p.owner.emailVerified && <BadgeCheck className="size-4 fill-blue-500 text-white" aria-label="Verified" />}
                 </p>
-                <p className="text-sm text-muted-foreground">{p.owner.agency ? `${p.owner.agency} · Broker` : "Broker"}</p>
+                <p className="text-sm text-muted-foreground">{[p.owner.agency, accountLabel(p.owner.accountType)].filter(Boolean).join(" · ")}</p>
               </div>
             </div>
             <div className="border-t pt-5">

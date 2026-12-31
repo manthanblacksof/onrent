@@ -3,10 +3,10 @@ import Link from "next/link"
 import { Mail, Phone } from "lucide-react"
 import { Pager } from "@/components/pager"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import type { Inquiry, Paged } from "@/lib/catalog"
+import { accountLabel, type AccountType, type Inquiry, type Paged } from "@/lib/catalog"
 import { authedCached, requireAdmin } from "@/lib/server"
 
-type AdminInquiry = Inquiry & { broker: { id: string; name: string } }
+type AdminInquiry = Inquiry & { broker: { id: string; name: string; accountType: AccountType } }
 
 const fmt = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })
 
@@ -15,7 +15,7 @@ export default function AdminEnquiriesPage({ searchParams }: PageProps<"/admin/e
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Customer enquiries</h1>
-        <p className="text-muted-foreground">Every enquiry sent to any broker, with the customer&apos;s contact details.</p>
+        <p className="text-muted-foreground">Every enquiry sent to any owner or broker, with the customer&apos;s contact details.</p>
       </div>
       <Suspense fallback={<div className="surface h-64 animate-pulse" />}>
         <Enquiries searchParams={searchParams} />
@@ -55,7 +55,7 @@ async function Enquiries({ searchParams }: Pick<PageProps<"/admin/enquiries">, "
                   {/* phones: the hidden columns, condensed */}
                   <div className="mt-2 space-y-0.5 text-xs whitespace-normal text-muted-foreground lg:hidden">
                     <p>
-                      <span className="text-foreground">{i.property ? i.property.title : "Broker profile"}</span> · {i.broker.name}
+                      <span className="text-foreground">{i.property ? i.property.title : "Profile"}</span> · {i.broker.name} ({accountLabel(i.broker.accountType)})
                     </p>
                     {i.message && <p className="line-clamp-2">&ldquo;{i.message}&rdquo;</p>}
                     <p suppressHydrationWarning>{fmt.format(new Date(i.createdAt))}</p>
@@ -63,10 +63,10 @@ async function Enquiries({ searchParams }: Pick<PageProps<"/admin/enquiries">, "
                 </TableCell>
                 <TableCell className="hidden max-w-64 align-top lg:table-cell">
                   <p className="truncate text-sm">
-                    {i.property ? <Link href={`/properties/${i.property.id}`} target="_blank" className="hover:underline">{i.property.title}</Link> : "Broker profile"}
+                    {i.property ? <Link href={`/properties/${i.property.id}`} target="_blank" className="hover:underline">{i.property.title}</Link> : "Profile"}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    Broker: <Link href={`/brokers/${i.broker.id}`} target="_blank" className="hover:underline">{i.broker.name}</Link>
+                    To: <Link href={`/brokers/${i.broker.id}`} target="_blank" className="hover:underline">{i.broker.name}</Link> · {accountLabel(i.broker.accountType)}
                   </p>
                 </TableCell>
                 <TableCell className="hidden max-w-80 align-top lg:table-cell">

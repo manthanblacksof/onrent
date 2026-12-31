@@ -135,7 +135,7 @@ export default async function HomePage() {
       {/* Why */}
       <section className="mx-auto grid max-w-7xl gap-8 px-4 py-16 md:grid-cols-3">
         {[
-          { icon: PhoneCall, title: "Private enquiries", text: "Enquire without signing up. Brokers call you back. Their numbers stay private, and so does yours." },
+          { icon: PhoneCall, title: "Private enquiries", text: "Enquire without signing up. Owners and brokers call you back. Their numbers stay private, and so does yours." },
           { icon: Star, title: "Rated brokers", text: "Star reviews from real customers on every broker profile." },
           { icon: Zap, title: "List in minutes", text: "Brokers and owners can publish with photos in under 5 minutes." },
         ].map(({ icon: Icon, title, text }) => (

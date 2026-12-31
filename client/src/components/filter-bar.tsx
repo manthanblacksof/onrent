@@ -10,7 +10,7 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { useScrollRow } from "@/hooks/use-scroll-row"
-import { AMENITIES, CATEGORIES, FURNISHING, PROPERTY_TYPES, type City } from "@/lib/catalog"
+import { ACCOUNT_TYPES, AMENITIES, CATEGORIES, FURNISHING, PROPERTY_TYPES, type City } from "@/lib/catalog"
 import { cn } from "@/lib/utils"
 
 type SP = Record<string, string[]>
@@ -22,7 +22,7 @@ export const SORTS = [
   { value: "popular", label: "Most viewed" },
 ]
 const BHK = ["1", "2", "3", "4"].map((n) => ({ value: n, label: n === "4" ? "4+ BHK" : `${n} BHK` }))
-export const FILTER_KEYS = ["category", "state", "city", "type", "min", "max", "bhk", "furnishing", "amenity"]
+export const FILTER_KEYS = ["category", "state", "city", "type", "min", "max", "bhk", "furnishing", "postedBy", "amenity"]
 
 // The bar remounts on every URL change (fresh defaults); this keeps its horizontal scroll where the user left it.
 let scrollX = 0
@@ -87,6 +87,9 @@ export function FilterBar({ sp, cities }: { sp: SP; cities: City[] }) {
         </div>
         <div className="w-40">
           <Choice name="furnishing" any="Furnishing" label="Furnishing" defaultValue={one("furnishing")} items={FURNISHING} onValueChange={(v) => apply({ furnishing: v })} />
+        </div>
+        <div className="w-36">
+          <Choice name="postedBy" any="Posted by" label="Posted by" defaultValue={one("postedBy")} items={ACCOUNT_TYPES} onValueChange={(v) => apply({ postedBy: v })} />
         </div>
         <DropdownMenu>
           <DropdownMenuTrigger render={<Button variant="outline" />}>

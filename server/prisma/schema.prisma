@@ -13,6 +13,12 @@ enum Role {
   ADMIN
 }
 
+// Public label only, never a permission: owners and brokers can do exactly the same things.
+enum AccountType {
+  OWNER
+  BROKER
+}
+
 enum Category {
   SALE
   RENT
@@ -58,7 +64,8 @@ model Profile {
   name      String
   phone     String // private: never selected for public pages, only emailed via Inquiry "share details"
   role      Role       @default(BROKER)
-  // public broker profile
+  accountType AccountType @default(BROKER)
+  // public profile; agency and experience are for brokers only (see profileChanges in src/schemas.ts)
   agency          String?
   city            String?
   avatarPath      String? // Supabase storage object path

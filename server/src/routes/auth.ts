@@ -4,7 +4,7 @@ import type { Session } from "@supabase/supabase-js"
 import { anonClient, prisma, supabase } from "../db.ts"
 import { sendEmail } from "../email.ts"
 import { auth, authLimiter, HttpError, passwordLimiter } from "../middleware.ts"
-import { canResetByEmail, ChangePassword, ForgotPassword, Login, ProfileUpdate, Refresh, ResetPassword, Signup, VerifyCode } from "../schemas.ts"
+import { canResetByEmail, ChangePassword, ForgotPassword, Login, profileChanges, ProfileUpdate, Refresh, ResetPassword, Signup, VerifyCode } from "../schemas.ts"
 import { broker } from "../serialize.ts"
 
 export const authRoutes = Router()
@@ -13,14 +13,14 @@ const tokens = (s: Session) => ({ access_token: s.access_token, refresh_token: s
 
 // Creates the Supabase auth user and the Profile row. With email confirmation on, session is null until the user confirms.
 authRoutes.post("/signup", authLimiter, async (req, res) => {
-  const { name, phone, email, password } = Signup.parse(req.body)
+  const { accountType, name, phone, email, password } = Signup.parse(req.body)
   const { data, error } = await anonClient().auth.signUp({ email, password })
   if (error?.code === "user_already_exists") throw new HttpError(409, "This email is already registered")
   if (error) throw new HttpError(400, error.message)
   // With email confirmation on, Supabase hides existing emails by returning a user with no identities instead
   if (!data.user || !data.user.identities?.length) throw new HttpError(409, "This email is already registered")
   try {
-    const profile = await prisma.profile.create({ data: { id: data.user.id, email, name, phone } })
+    const profile = await prisma.profile.create({ data: { id: data.user.id, email, name, phone, accountType } })
     res.status(201).json({ profile: broker(profile), session: data.session && tokens(data.session) })
   } catch (e) {
     await supabase.auth.admin.deleteUser(data.user.id) // no orphan auth user without a profile
@@ -147,7 +147,7 @@ authRoutes.post("/change-password", auth, passwordLimiter, async (req, res) => {
 })
 
 authRoutes.patch("/me", auth, async (req, res) => {
-  const data = ProfileUpdate.parse(req.body)
+  const data = profileChanges(req.user!.accountType, ProfileUpdate.parse(req.body))
   if (data.avatarPath && !data.avatarPath.startsWith(`${req.user!.id}/`)) throw new HttpError(400, "Upload the photo first")
   res.json(broker(await prisma.profile.update({ where: { id: req.user!.id }, data })))
 })

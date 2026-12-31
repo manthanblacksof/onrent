@@ -5,22 +5,26 @@ import Image from "next/image"
 import Link from "next/link"
 import { Camera, ExternalLink } from "lucide-react"
 import { toast } from "sonner"
+import { AccountTypePicker } from "@/components/account-type-picker"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { saveProfile, uploadPhoto } from "@/lib/actions"
 import { initials, type Me } from "@/lib/catalog"
+import { shrinkPhoto } from "@/lib/photo"
 
 export function ProfileForm({ me }: { me: Me }) {
   const [saving, start] = useTransition()
   const [photo, setPhoto] = useState<{ file: File; src: string }>()
+  const [accountType, setAccountType] = useState(me.accountType)
+  const isBroker = accountType === "BROKER"
   const avatar = photo?.src ?? me.avatarUrl
 
-  function pick(file?: File) {
-    if (!file) return
-    if (!/^image\/(jpeg|png|webp|avif)$/.test(file.type)) return toast.error("Use a JPEG, PNG, WebP or AVIF image")
-    if (file.size > 5 * 1024 * 1024) return toast.error("Photo must be under 5 MB")
+  async function pick(original?: File) {
+    if (!original) return
+    const file = await shrinkPhoto(original)
+    if (!file) return toast.error("That photo couldn't be read", { description: "Use JPG, PNG or WebP. iPhone HEIC photos need converting to JPG first." })
     if (photo) URL.revokeObjectURL(photo.src)
     setPhoto({ file, src: URL.createObjectURL(file) })
   }
@@ -31,6 +35,7 @@ export function ProfileForm({ me }: { me: Me }) {
     const text = (k: string) => String(f.get(k) ?? "").trim()
     start(async () => {
       const body: Record<string, unknown> = {
+        accountType,
         name: text("name"),
         phone: text("phone"),
         agency: text("agency") || null,
@@ -56,7 +61,7 @@ export function ProfileForm({ me }: { me: Me }) {
       <Card>
         <CardHeader>
           <CardTitle>Public profile</CardTitle>
-          <CardDescription>Shown on your listings and on the home page broker cards.</CardDescription>
+          <CardDescription>Shown on your listings and your public profile page.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
           <div className="flex items-center gap-4">
@@ -74,11 +79,17 @@ export function ProfileForm({ me }: { me: Me }) {
               <input type="file" accept="image/jpeg,image/png,image/webp,image/avif" className="sr-only" onChange={(e) => pick(e.target.files?.[0])} />
             </label>
           </div>
+          <div className="space-y-1.5">
+            <AccountTypePicker value={me.accountType} onChange={setAccountType} />
+            {!isBroker && me.accountType === "BROKER" && (
+              <p role="status" className="text-xs text-muted-foreground">Saving as an owner removes your agency and years of experience.</p>
+            )}
+          </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field id="name" label="Full name" defaultValue={me.name} required maxLength={80} autoComplete="name" />
-            <Field id="agency" label="Agency" defaultValue={me.agency ?? ""} maxLength={80} placeholder="e.g. Mehta Realty" autoComplete="organization" />
+            {isBroker && <Field id="agency" label="Agency" defaultValue={me.agency ?? ""} maxLength={80} placeholder="e.g. Mehta Realty" autoComplete="organization" />}
             <Field id="city" label="City" defaultValue={me.city ?? ""} maxLength={60} placeholder="e.g. Pune" />
-            <Field id="experienceYears" label="Years experience" type="number" min={0} max={80} defaultValue={me.experienceYears} />
+            {isBroker && <Field id="experienceYears" label="Years experience" type="number" min={0} max={80} defaultValue={me.experienceYears} />}
           </div>
         </CardContent>
       </Card>

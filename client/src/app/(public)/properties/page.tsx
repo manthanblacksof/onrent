@@ -28,7 +28,7 @@ export default function PropertiesPage(props: PageProps<"/properties">) {
 }
 
 // URL params are the API params; only known keys are forwarded, the API validates values.
-const KEYS = ["q", "category", "state", "city", "type", "bhk", "furnishing", "min", "max", "amenity", "sort", "page", "bbox"]
+const KEYS = ["q", "category", "state", "city", "type", "bhk", "furnishing", "postedBy", "min", "max", "amenity", "sort", "page", "bbox"]
 function toQuery(sp: SP) {
   const u = new URLSearchParams({ pageSize: String(PAGE_SIZE) })
   for (const k of KEYS) many(sp[k]).filter(Boolean).forEach((v) => u.append(k, v))

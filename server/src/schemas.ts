@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { Category, Furnishing, ListingStatus, Possession, PropertyType } from "./generated/prisma/enums.ts"
+import { AccountType, Category, Furnishing, ListingStatus, Possession, PropertyType } from "./generated/prisma/enums.ts"
 
 // Keep in sync with AMENITIES in src/lib/mock-data.ts (frontend)
 export const MIN_PHOTOS = 4 // keep in sync with MIN_PHOTOS in src/components/broker/listing-form.tsx
@@ -16,7 +16,8 @@ const opt = <T extends z.ZodType>(t: T) => z.preprocess(empty, t.optional())
 export const Id = z.object({ id: z.string().min(1).max(50) })
 export const Page = z.object({ page: opt(int(1, 10_000)).default(1), pageSize: opt(int(1, 50)).default(12) })
 
-export const Signup = z.object({ name: str(80), phone, email: z.email().max(254), password: z.string().min(8).max(72) })
+// accountType: the signup form makes people choose; the default covers API clients that predate the field
+export const Signup = z.object({ accountType: z.enum(AccountType).default("BROKER"), name: str(80), phone, email: z.email().max(254), password: z.string().min(8).max(72) })
 export const Login = z.object({ email: z.email(), password: z.string().min(1).max(72) })
 export const Refresh = z.object({ refresh_token: z.string().min(1) })
 const newPassword = z.string().min(8).max(72)
@@ -30,6 +31,7 @@ export const VerifyCode = z.object({ code: z.string().trim().regex(/^[0-9]{6}$/,
 
 export const ProfileUpdate = z
   .object({
+    accountType: z.enum(AccountType),
     name: str(80),
     phone,
     agency: str(80).nullable(),
@@ -38,6 +40,10 @@ export const ProfileUpdate = z
     experienceYears: int(0, 80),
   })
   .partial()
+
+/** Owners have no agency or experience: clear both, whether they just switched or sent the fields anyway. */
+export const profileChanges = (current: AccountType, data: z.infer<typeof ProfileUpdate>) =>
+  (data.accountType ?? current) === "OWNER" ? { ...data, agency: null, experienceYears: 0 } : data
 
 export const Search = Page.extend({
   q: opt(z.string().trim().max(100)),
@@ -50,6 +56,7 @@ export const Search = Page.extend({
   min: opt(z.coerce.number().min(0)),
   max: opt(z.coerce.number().min(0)),
   amenity: many(z.enum(AMENITIES)),
+  postedBy: opt(z.enum(AccountType)),
   owner: opt(z.uuid()),
   perBroker: opt(int(1, 20)), // keep only each broker's latest N matches
   ids: z.preprocess((v) => (v === undefined ? [] : Array.isArray(v) ? v : [v]), z.array(z.string().max(50)).max(100)), // shortlist
@@ -105,7 +112,7 @@ export const InquiryList = Page.extend({ unread: opt(z.enum(["true", "false"])).
 
 export const ReviewInput = z.object({ name: str(80), rating: int(1, 5), comment: opt(z.string().trim().max(1000)) })
 export const AdminListings = Page.extend({ q: opt(z.string().trim().max(100)) })
-export const AdminUsers = Page.extend({ q: opt(z.string().trim().max(100)) })
+export const AdminUsers = Page.extend({ q: opt(z.string().trim().max(100)), type: opt(z.enum(AccountType)) })
 export const AdminUserUpdate = z
   .object({ isBlocked: z.boolean(), emailVerified: z.boolean() })
   .partial()

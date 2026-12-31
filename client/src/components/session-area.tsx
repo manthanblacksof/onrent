@@ -22,7 +22,7 @@ async function Account() {
     return (
       // on phones the login link lives in the mobile menu instead
       <Link href="/broker/login" className={buttonVariants({ variant: "outline", className: "hidden sm:inline-flex" })}>
-        <LogIn /> Login as broker
+        <LogIn /> Login
       </Link>
     )
   const inbox = await authed<Paged<Inquiry> & { unread: number }>("/broker/inquiries?pageSize=10")
@@ -51,7 +51,7 @@ async function AccountLink({ className }: { className?: string }) {
     </Link>
   ) : (
     <Link href="/broker/login" className={className}>
-      <LogIn /> Login as broker
+      <LogIn /> Login
     </Link>
   )
 }

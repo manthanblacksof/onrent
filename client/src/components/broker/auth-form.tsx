@@ -4,6 +4,7 @@ import { useId, useTransition } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
+import { AccountTypePicker } from "@/components/account-type-picker"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -38,6 +39,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
     <form onSubmit={onSubmit} className="space-y-4">
       {signup && (
         <>
+          <AccountTypePicker />
           <Field name="name" label="Full name" placeholder="Rahul Mehta" autoComplete="name" />
           <Field name="phone" label="Phone (kept private)" type="tel" placeholder="+91 98765 43210" autoComplete="tel" />
         </>

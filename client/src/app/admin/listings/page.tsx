@@ -8,7 +8,7 @@ import { Pager } from "@/components/pager"
 import { buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { categoryLabel, type Paged, type Property } from "@/lib/catalog"
+import { accountLabel, categoryLabel, type Paged, type Property } from "@/lib/catalog"
 import { authedCached, requireAdmin } from "@/lib/server"
 import { formatPrice } from "@/lib/utils"
 
@@ -17,7 +17,7 @@ export default function AdminListingsPage({ searchParams }: PageProps<"/admin/li
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Listings</h1>
-        <p className="text-muted-foreground">Every listing on OnRent, newest first. Edit any of them on the broker&apos;s behalf.</p>
+        <p className="text-muted-foreground">Every listing on OnRent, newest first. Edit any of them on the poster&apos;s behalf.</p>
       </div>
       <Suspense fallback={<div className="surface h-64 animate-pulse" />}>
         <Listings searchParams={searchParams} />
@@ -48,7 +48,7 @@ async function Listings({ searchParams }: Pick<PageProps<"/admin/listings">, "se
           <TableHeader>
             <TableRow>
               <TableHead className="pl-4">Property</TableHead>
-              <TableHead className="hidden xl:table-cell">Broker</TableHead>
+              <TableHead className="hidden xl:table-cell">Posted by</TableHead>
               <TableHead className="hidden xl:table-cell">Type</TableHead>
               <TableHead className="hidden xl:table-cell">Price</TableHead>
               <TableHead className="hidden xl:table-cell">Status</TableHead>
@@ -69,7 +69,7 @@ async function Listings({ searchParams }: Pick<PageProps<"/admin/listings">, "se
                       </p>
                       {/* phones: the hidden columns, condensed */}
                       <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground xl:hidden">
-                        <span className="font-medium text-foreground">{formatPrice(p.price)}</span> {categoryLabel(p.category)} · {p.owner.name}
+                        <span className="font-medium text-foreground">{formatPrice(p.price)}</span> {categoryLabel(p.category)} · {p.owner.name} ({accountLabel(p.owner.accountType)})
                         <StatusBadge status={p.status} />
                       </p>
                     </div>
@@ -79,6 +79,7 @@ async function Listings({ searchParams }: Pick<PageProps<"/admin/listings">, "se
                   <Link href={`/brokers/${p.owner.id}`} target="_blank" className="hover:underline">
                     {p.owner.name}
                   </Link>
+                  <p className="text-xs text-muted-foreground">{accountLabel(p.owner.accountType)}</p>
                 </TableCell>
                 <TableCell className="hidden text-sm xl:table-cell">{categoryLabel(p.category)}</TableCell>
                 <TableCell className="hidden font-medium xl:table-cell">{formatPrice(p.price)}</TableCell>

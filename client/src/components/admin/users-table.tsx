@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { Switch } from "@/components/ui/switch"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { updateUser } from "@/lib/actions"
+import { userLabel, type AccountType } from "@/lib/catalog"
 
 export type AdminUser = {
   id: string
@@ -14,6 +15,7 @@ export type AdminUser = {
   email: string
   phone: string
   role: "BROKER" | "ADMIN"
+  accountType: AccountType
   isBlocked: boolean
   emailVerified: boolean
   createdAt: string
@@ -74,7 +76,7 @@ function Row({ u: saved, self }: { u: AdminUser; self: boolean }) {
           <Link href={`/brokers/${u.id}`} target="_blank" className="font-medium hover:underline">
             {u.name}
           </Link>
-          {u.role === "ADMIN" && <Badge variant="secondary">Admin</Badge>}
+          <Badge variant="secondary">{userLabel(u)}</Badge>
         </div>
         <p className="max-w-40 truncate text-xs text-muted-foreground sm:max-w-none">{u.email}</p>
         {/* phones: the hidden columns, condensed */}

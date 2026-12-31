@@ -38,6 +38,7 @@ async function search(s: z.infer<typeof Search>) {
     city: s.city && { equals: s.city, mode: "insensitive" },
     propertyType: s.type,
     furnishing: s.furnishing,
+    owner: { ...live.owner, accountType: s.postedBy },
     ownerId: s.owner,
     bhk: s.bhk === 4 ? { gte: 4 } : s.bhk,
     price: { gte: s.min, lte: s.max },
@@ -59,6 +60,7 @@ async function search(s: z.infer<typeof Search>) {
 const brokerSelect = {
   id: true,
   name: true,
+  accountType: true,
   agency: true,
   city: true,
   avatarPath: true,
@@ -69,6 +71,7 @@ const brokerSelect = {
 } satisfies Prisma.ProfileSelect
 
 const publicBroker = ({ _count, ...b }: Prisma.ProfileGetPayload<{ select: typeof brokerSelect }>) => broker({ ...b, listings: _count.listings })
+// Anyone who can list, owners included: their profiles, reviews and enquiries work the same
 const liveBroker = { role: "BROKER", isBlocked: false } satisfies Prisma.ProfileWhereInput
 
 // Average star rating + review count per broker, merged onto public broker cards.
@@ -80,7 +83,7 @@ async function withRatings<T extends { id: string }>(brokers: T[]) {
 
 const topBrokers = (take: number) =>
   prisma.profile
-    .findMany({ where: liveBroker, select: brokerSelect, orderBy: [{ listings: { _count: "desc" } }, { createdAt: "asc" }], take })
+    .findMany({ where: { ...liveBroker, accountType: "BROKER" }, select: brokerSelect, orderBy: [{ listings: { _count: "desc" } }, { createdAt: "asc" }], take })
     .then((r) => withRatings(r.map(publicBroker)))
 
 const cities = () =>
@@ -131,7 +134,7 @@ publicRoutes.get("/brokers", cacheable, async (_req, res) => {
 publicRoutes.get("/brokers/:id", cacheable, async (req, res) => {
   const { id } = Id.parse(req.params)
   const b = await prisma.profile.findFirst({ where: { id, ...liveBroker }, select: brokerSelect })
-  if (!b) throw new HttpError(404, "Broker not found")
+  if (!b) throw new HttpError(404, "Profile not found")
   const [[pb], listings, byCategory, reviews] = await Promise.all([
     withRatings([publicBroker(b)]),
     search(Search.parse({ owner: id, pageSize: 50 })),
@@ -145,7 +148,7 @@ publicRoutes.get("/brokers/:id", cacheable, async (req, res) => {
 publicRoutes.post("/brokers/:id/reviews", reviewLimiter, async (req, res) => {
   const { id } = Id.parse(req.params)
   const data = ReviewInput.parse(req.body)
-  if (!(await prisma.profile.findFirst({ where: { id, ...liveBroker }, select: { id: true } }))) throw new HttpError(404, "Broker not found")
+  if (!(await prisma.profile.findFirst({ where: { id, ...liveBroker }, select: { id: true } }))) throw new HttpError(404, "Profile not found")
   res.status(201).json(await prisma.brokerReview.create({ data: { ...data, brokerId: id }, select: { id: true } }))
 })
 
@@ -158,7 +161,7 @@ publicRoutes.post("/inquiries", inquiryLimiter, async (req, res) => {
     if (!p) throw new HttpError(404, "Listing not found")
     to = p.ownerId
   } else if (!(await prisma.profile.findFirst({ where: { id: brokerId, ...liveBroker }, select: { id: true } }))) {
-    throw new HttpError(404, "Broker not found")
+    throw new HttpError(404, "Profile not found")
   }
   const i = await prisma.inquiry.create({
     data: { ...guest, brokerId: to!, propertyId: propertyId ?? null },

@@ -56,7 +56,17 @@ export const initials = (name: string) => name.split(" ").map((w) => w[0]).join(
 
 export type City = { name: string; state: string; count: number }
 
-export type Owner = { id: string; name: string; agency: string | null; city: string | null; avatarUrl: string | null; emailVerified: boolean }
+export type AccountType = "OWNER" | "BROKER"
+export const ACCOUNT_TYPES: { value: AccountType; label: string; hint: string }[] = [
+  { value: "OWNER", label: "Owner", hint: "Listing my own property" },
+  { value: "BROKER", label: "Broker", hint: "Listing for clients" },
+]
+export const accountLabel = (t: AccountType) => (t === "OWNER" ? "Owner" : "Broker")
+/** Signed-in areas and the admin user list, where admins are told apart too. */
+export const userLabel = (u: { role: "BROKER" | "ADMIN"; accountType: AccountType }) => (u.role === "ADMIN" ? "Admin" : accountLabel(u.accountType))
+
+/** Whoever posted a listing: a property owner or a broker, see accountType. */
+export type Owner = { id: string; name: string; accountType: AccountType; agency: string | null; city: string | null; avatarUrl: string | null; emailVerified: boolean }
 
 export type Property = {
   id: string
