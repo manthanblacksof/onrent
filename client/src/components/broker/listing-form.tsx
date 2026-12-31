@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useTransition } from "react"
-import { useRouter } from "next/navigation"
+import { unstable_rethrow, useRouter } from "next/navigation"
 import { ImagePlus, Star, X } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -15,6 +15,8 @@ import { StateCityPicker } from "@/components/state-city-picker"
 import { Textarea } from "@/components/ui/textarea"
 import { saveListing, uploadPhoto } from "@/lib/actions"
 import { AMENITIES, CATEGORIES, PROPERTY_TYPES, isMonthly, type Category, type City, type Property } from "@/lib/catalog"
+import { errorMessage } from "@/lib/api"
+import { shrinkPhoto } from "@/lib/photo"
 import { cn } from "@/lib/utils"
 
 const FURNISHING = [
@@ -31,7 +33,6 @@ const POSSESSION = [
 type Photo = { key: string; src: string; file?: File }
 const MAX_PHOTOS = 20
 const MIN_PHOTOS = 4 // keep in sync with MIN_PHOTOS in server/src/schemas.ts
-const MAX_BYTES = 5 * 1024 * 1024
 const INT_FIELDS = ["bhk", "bathrooms", "floor", "totalFloors"]
 
 /** asAdmin: an admin editing someone else's listing; saves through the admin API and returns to the admin list. */
@@ -40,21 +41,26 @@ export function ListingForm({ listing, cities, asAdmin = false }: { listing?: Pr
   const [category, setCategory] = useState<Category>(listing?.category ?? "SALE")
   const [photos, setPhotos] = useState<Photo[]>(listing?.images.map((i) => ({ key: i.path, src: i.url })) ?? [])
   const [saving, startSaving] = useTransition()
+  const [reading, startReading] = useTransition()
   // strings so the inputs can be mid-edit ("18.") without fighting the map
   const [coords, setCoords] = useState({ lat: listing ? String(listing.latitude) : "", lng: listing ? String(listing.longitude) : "" })
   const pin: [number, number] | undefined = coords.lat && coords.lng && !isNaN(+coords.lat) && !isNaN(+coords.lng) ? [+coords.lat, +coords.lng] : undefined
   const isPlot = category === "PLOT"
 
   function addPhotos(files: FileList | null) {
-    const all = [...(files ?? [])].filter((f) => /^image\/(jpeg|png|webp|avif)$/.test(f.type))
-    const picked = all.filter((f) => f.size <= MAX_BYTES)
-    if (picked.length < all.length) toast.error("Photos must be under 5 MB")
+    const picked = [...(files ?? [])]
     const room = MAX_PHOTOS - photos.length
     if (picked.length > room) toast.error(`You can add up to ${MAX_PHOTOS} photos`)
-    setPhotos((ps) => [
-      ...ps,
-      ...picked.slice(0, room).map((file) => ({ key: crypto.randomUUID(), src: URL.createObjectURL(file), file })),
-    ])
+    startReading(async () => {
+      let unreadable = 0
+      // one at a time: a phone can run out of memory decoding 20 big photos at once
+      for (const original of picked.slice(0, room)) {
+        const file = await shrinkPhoto(original)
+        if (file) setPhotos((ps) => [...ps, { key: crypto.randomUUID(), src: URL.createObjectURL(file), file }])
+        else unreadable++
+      }
+      if (unreadable) toast.error(`${unreadable} photo${unreadable > 1 ? "s" : ""} couldn't be read`, { description: "Use JPG, PNG or WebP. iPhone HEIC photos need converting to JPG first." })
+    })
   }
 
   function removePhoto(p: Photo) {
@@ -66,27 +72,37 @@ export function ListingForm({ listing, cities, asAdmin = false }: { listing?: Pr
     e.preventDefault()
     if (photos.length < MIN_PHOTOS) return toast.error(`Add at least ${MIN_PHOTOS} photos (${photos.length} added)`)
     const f = new FormData(e.currentTarget)
+    if (!f.get("propertyType")) return toast.error("Choose a property type")
     startSaving(async () => {
-      // New photos first; already-saved ones keep their storage path.
-      const paths: string[] = []
-      for (const p of photos) {
-        if (!p.file) { paths.push(p.key); continue }
-        const fd = new FormData()
-        fd.append("photos", p.file)
-        const r = await uploadPhoto(fd)
-        if (!r.ok) return void toast.error(r.error)
-        paths.push(r.data.path)
-        setPhotos((ps) => ps.map((x) => (x.key === p.key ? { key: r.data.path, src: r.data.url } : x))) // a retry won't re-upload
+      try {
+        await save(f)
+      } catch (err) {
+        unstable_rethrow(err) // redirects, e.g. a dead session
+        toast.error("Couldn't save the listing", { description: errorMessage(err) }) // keep the page and everything typed
       }
-      const body: Record<string, unknown> = Object.fromEntries([...f.entries()].filter(([k]) => k !== "amenities"))
-      for (const k of INT_FIELDS) if (body[k] === "") delete body[k]
-      body.amenities = f.getAll("amenities")
-      body.images = paths
-      const r = await saveListing(listing?.id ?? null, body, asAdmin)
-      if (!r.ok) return void toast.error(r.error)
-      toast.success(listing ? "Changes saved" : "Listing is live")
-      router.push(asAdmin ? "/admin/listings" : "/broker#listings")
     })
+  }
+
+  async function save(f: FormData) {
+    // New photos first; already-saved ones keep their storage path.
+    const paths: string[] = []
+    for (const p of photos) {
+      if (!p.file) { paths.push(p.key); continue }
+      const fd = new FormData()
+      fd.append("photos", p.file)
+      const r = await uploadPhoto(fd)
+      if (!r.ok) return void toast.error(r.error)
+      paths.push(r.data.path)
+      setPhotos((ps) => ps.map((x) => (x.key === p.key ? { key: r.data.path, src: r.data.url } : x))) // a retry won't re-upload
+    }
+    const body: Record<string, unknown> = Object.fromEntries([...f.entries()].filter(([k]) => k !== "amenities"))
+    for (const k of INT_FIELDS) if (body[k] === "") delete body[k]
+    body.amenities = f.getAll("amenities")
+    body.images = paths
+    const r = await saveListing(listing?.id ?? null, body, asAdmin)
+    if (!r.ok) return void toast.error(r.error)
+    toast.success(listing ? "Changes saved" : "Listing is live")
+    router.push(asAdmin ? "/admin/listings" : "/broker#listings")
   }
 
   return (
@@ -263,8 +279,8 @@ export function ListingForm({ listing, cities, asAdmin = false }: { listing?: Pr
         <Button type="button" variant="outline" size="lg" onClick={() => router.back()}>
           Cancel
         </Button>
-        <Button type="submit" size="lg" className="px-5" disabled={saving}>
-          {saving ? "Saving…" : listing ? "Save changes" : "Publish listing"}
+        <Button type="submit" size="lg" className="px-5" disabled={saving || reading}>
+          {saving ? "Saving…" : reading ? "Adding photos…" : listing ? "Save changes" : "Publish listing"}
         </Button>
       </div>
     </form>
